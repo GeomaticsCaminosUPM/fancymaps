@@ -1,0 +1,26 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+.ipynb_checkpoints/
+examples/output/
+*.html
+!src/fancymaps/_assets/*.html
+site/
+docs/_build/
+
+# Local tools, caches and OS files
+.claude/
+.DS_Store
+.env
+.mypy_cache/
+.coverage
+htmlcov/
+*.log
+
+# Temporary executed notebook copies
+examples/_*.ipynb

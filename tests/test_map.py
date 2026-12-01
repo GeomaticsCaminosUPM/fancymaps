@@ -1,0 +1,81 @@
+import json
+import re
+
+import geopandas as gpd
+import numpy as np
+import pytest
+import rasterio
+from rasterio.transform import from_origin
+from shapely.geometry import box
+
+import fancymaps as fm
+
+
+@pytest.fixture
+def gdf():
+    geoms = [box(-79.52 + i * 1e-4, 8.98, -79.5199 + i * 1e-4, 8.9801) for i in range(20)]
+    return gpd.GeoDataFrame(
+        {
+            "height": np.linspace(3, 30, 20),
+            "roof_material": ["metalic", "light_concrete", "asphalt", "dark_shadow"] * 5,
+            "year": np.linspace(1950, 2020, 20),
+            "EC8_eccentricityRatio": np.linspace(0, 0.6, 20),
+            "other": ["a", "b"] * 10,
+        },
+        geometry=geoms,
+        crs=4326,
+    )
+
+
+def _payload(html):
+    return json.loads(
+        re.search(r'id="payload" type="application/json">(.*?)</script>', html, re.DOTALL).group(1)
+    )
+
+
+def test_auto_attributes(gdf):
+    names = [a.name for a in fm.auto_attributes(gdf)]
+    assert names[:4] == ["height", "roof_material", "year", "EC8_eccentricityRatio"]
+    assert "other" in names
+
+
+def test_map_embeds_data(gdf, tmp_path):
+    m = fm.map_buildings(gdf, color_by="roof_material", out_html=tmp_path / "m.html")
+    p = _payload(m.html)
+    assert len(p["datasets"]["Buildings"]["features"]) == 20
+    assert p["colorBy"] == "roof_material"
+    assert (tmp_path / "m.html").exists()
+    assert "srcdoc" in m._repr_html_()
+    assert "http.server" not in m.html
+
+
+def test_projected_input_and_multi_dataset(gdf):
+    m = fm.map_buildings({"a": gdf.to_crs(32617), "b": gdf}, simplify=1)
+    assert set(_payload(m.html)["datasets"]) == {"a", "b"}
+
+
+def test_bad_color_by(gdf):
+    with pytest.raises(ValueError):
+        fm.map_buildings(gdf, color_by="nope")
+
+
+def test_raster_layer(gdf, tmp_path):
+    path = tmp_path / "r.tif"
+    data = np.random.rand(1, 50, 60).astype("float32")
+    with rasterio.open(
+        path,
+        "w",
+        driver="GTiff",
+        height=50,
+        width=60,
+        count=1,
+        dtype="float32",
+        crs="EPSG:4326",
+        transform=from_origin(-79.521, 8.982, 5e-5, 5e-5),
+    ) as dst:
+        dst.write(data)
+    m = fm.map_buildings(gdf, rasters=[fm.RasterLayer(path, "R", max_pixels=2000)])
+    r = _payload(m.html)["rasters"][0]
+    assert r["url"].startswith("data:image/png;base64,") and len(r["coordinates"]) == 4
+    arr = fm.RasterLayer(data[0], "A", bounds=(-79.52, 8.98, -79.51, 8.99), hillshade=True).to_js()
+    assert arr["name"] == "A"

@@ -1,0 +1,52 @@
+:root{--bg:#fff;--fg:#000;--muted:#5f6b76;--line:#d8dde2;--accent:#1f4e79;--field:#fff;--shadow:0 2px 12px rgba(0,0,0,.18)}
+body.dark{--bg:#161b22;--fg:#e6edf3;--muted:#9aa7b3;--line:#30363d;--accent:#6f9cc3;--field:#161b22}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#map{position:absolute;inset:0;z-index:0}
+.panel{position:absolute;z-index:1000;top:12px;max-height:calc(100% - 24px);overflow-y:auto;background:var(--bg);border-radius:8px;box-shadow:var(--shadow);padding:14px 16px;display:flex;flex-direction:column;gap:9px}
+#left{left:12px;width:300px}
+#right{right:10px;top:60px;width:300px;max-height:calc(100% - 100px)}
+#right.closed{display:none}
+.hidden{display:none!important}
+.head{display:flex;align-items:start;gap:8px}.head h2{flex:1}
+#closePlots,#popup-close{border:none;padding:0 4px;font-size:18px;line-height:1;color:var(--muted);background:none;cursor:pointer}
+h1{font-size:17px;margin:0 0 4px}h2{font-size:14px;margin:0}
+h3{font-size:12px;margin:6px 0 0;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.panel select{font:inherit;color:var(--fg);background:var(--field);border:1px solid var(--line);border-radius:5px;padding:5px 6px;width:100%}
+.panel select:hover{border-color:var(--accent)}
+#legend{border-top:1px solid var(--line);padding-top:8px}
+.sw{display:flex;align-items:center;gap:7px;font-size:12px;margin:3px 0}
+.sw i{width:14px;height:14px;border-radius:3px;border:1px solid rgba(0,0,0,.25);flex:none}
+.sw span.n{margin-left:auto;color:var(--muted)}
+.bar{height:10px;border-radius:3px;margin:4px 0 2px}
+.scale{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+.crit{color:var(--muted);font-size:11px;margin-top:4px}
+#chart svg{width:100%;display:block}
+details{border-top:1px solid var(--line);padding-top:6px}summary{cursor:pointer;color:var(--muted);font-size:12px}
+.rl{margin:6px 0}.rl input[type=range]{width:100%}
+.rl label.chk{flex-direction:row;align-items:center;gap:6px;color:var(--fg);font-size:12px}
+#popup{border-top:1px solid var(--line);padding-top:8px}
+#popup table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+#popup td{padding:2px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+#popup td:first-child{color:var(--muted)}
+/* map buttons: one horizontal row at the top right, zoom buttons included */
+.maplibregl-ctrl-top-right{display:flex;flex-direction:row;gap:8px;margin:10px 10px 0 0;z-index:1001}
+.maplibregl-ctrl-top-right .maplibregl-ctrl{margin:0}
+.maplibregl-ctrl-top-right .maplibregl-ctrl-group{display:flex;flex-direction:row}
+.maplibregl-ctrl-top-right .maplibregl-ctrl-group button+button{border-top:none;border-left:1px solid #ddd}
+.maplibregl-ctrl-group button.toggle{font:600 12px system-ui,sans-serif;color:#333}
+.maplibregl-ctrl-group button.toggle.on{background:#1f4e79;color:#fff}
+.maplibregl-ctrl-group button.toggle svg{width:17px;height:17px;display:block;margin:auto}
+/* presentation mode: only the legend (larger, bottom left) and the plots; map buttons stay */
+body.presentation .ctl,body.presentation h1,body.presentation #layers-box{display:none!important}
+body.presentation #left{top:auto;bottom:90px;width:auto;min-width:260px;max-width:380px}
+body.presentation #legend{border-top:none;padding-top:0}
+body.presentation #legend .sw,body.presentation h2{font-size:15px}
+body.presentation #legend .sw i{width:18px;height:18px}
+body.presentation #right{width:360px}
+@media(max-width:800px){.panel{left:8px;right:8px;width:auto}#left{top:auto;bottom:8px;max-height:45vh}#right{top:60px;max-height:35vh;right:8px}}
+.lt{margin:0 0 4px}body:not(.presentation) #legend .lt{display:none}
+#rlegends{display:none}body.presentation #rlegends{display:block}body.presentation #rlegends .sw,body.presentation #rlegends .scale{font-size:15px}
+.arrow-sw input{margin:0}.arrow-sw i{width:22px!important;flex:none}
+.arrow-sw{flex-direction:row!important;align-items:center;gap:7px}

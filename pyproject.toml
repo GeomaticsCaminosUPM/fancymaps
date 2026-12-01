@@ -1,0 +1,55 @@
+[project]
+name = "fancymaps"
+version = "0.1.0"
+description = "Self-contained interactive 3D building maps (MapLibre + deck.gl) for footprint attributes, heights, roofs and years"
+readme = "README.md"
+license = "EUPL-1.2"
+license-files = ["LICENSE"]
+authors = [{ name = "Miguel Ureña Pliego" }]
+requires-python = ">=3.10"
+dependencies = [
+    "geopandas>=0.14",
+    "shapely>=2.0",
+    "numpy>=1.24",
+    "pandas>=2.0",
+    "jinja2>=3.1",
+    "rasterio>=1.3",
+    "pillow>=10.0",
+    "matplotlib>=3.7",
+]
+
+[project.optional-dependencies]
+notebook = ["ipython>=8.0", "ipykernel>=6.29"]
+widgets = ["ipyleaflet>=0.19", "ipywidgets>=8.0", "geopy>=2.4", "ipython>=8.0"]
+# Mirrors [dependency-groups].docs (pip-installable); keep in sync by hand.
+docs = [
+    "ipython>=8.18.0",
+    "myst-parser>=3.0.1",
+    "nbsphinx>=0.9.8",
+    "sphinx>=7.4.7",
+    "furo>=2024.8.6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fancymaps"]
+
+[dependency-groups]
+docs = [
+    "ipython>=8.18.0",
+    "myst-parser>=3.0.1",
+    "nbsphinx>=0.9.8",
+    "sphinx>=7.4.7",
+    "furo>=2024.8.6",
+]
+dev = ["ipyleaflet>=0.19", "ipywidgets>=8.0", "geopy>=2.4", "pytest>=8.0", "ruff>=0.5", "jupyter>=1.0", "nbconvert>=7.0", "ipykernel>=6.29"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

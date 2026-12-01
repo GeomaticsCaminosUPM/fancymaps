@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>__TITLE__</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<div id="map"></div>
+<aside id="left" class="panel">
+  <h1 id="title"></h1>
+  <label class="ctl hidden" id="dataset-row">Dataset <select id="dataset"></select></label>
+  <label class="ctl hidden" id="topic-row">Topic <select id="topic"></select></label>
+  <label class="ctl">Color by <select id="attribute"></select></label>
+  <label class="ctl">Basemap <select id="basemap"></select></label>
+  <div class="ctl" id="opac">
+    <label>Basemap opacity <input type="range" id="opBase" min="0" max="1" step="0.05" value="1"></label>
+    <label>Buildings opacity <input type="range" id="opBld" min="0" max="1" step="0.05" value="0.9"></label>
+  </div>
+  <div id="legend"></div>
+  <div id="rlegends"></div>
+  <details id="layers-box"><summary>Raster layers</summary><div id="rasters"></div></details>
+</aside>
+<aside id="right" class="panel">
+  <div class="head"><h2 id="chartTitle">Distribution</h2><button id="closePlots" title="Close">×</button></div>
+  <div id="chart"></div>
+  <div id="popup" class="hidden"><div class="head"><h2>Selected building</h2><button id="popup-close" title="Close">×</button></div><div id="popup-body"></div></div>
+</aside>
+<script id="payload" type="application/json">__PAYLOAD__</script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/deck.gl@9.0.38/dist.min.js"></script>
+<script>/*__JS__*/</script>
+</body>
+</html>
