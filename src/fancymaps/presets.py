@@ -73,7 +73,7 @@ BLOCK_POSITION = CategoricalAttribute(
 # (column, label, limit, worse_is_high, unit, criteria, family) -- footprint_attributes limits.
 _NORMS = [
     ("EC8_eccentricityRatio", "EC8 eccentricity ratio", 0.30, True, "", "EC8: eccentricity <= 0.30", "EC8"),
-    ("EC8_radiusRatio", "EC8 radius ratio", 1.0, True, "", "EC8: radius ratio <= 1.00", "EC8"),
+    ("EC8_radiusRatio", "EC8 radius ratio", 1.0, False, "", "EC8: radius ratio r_t / l_s >= 1.00", "EC8"),
     ("EC8_compactness", "EC8 compactness", 0.95, False, "", "EC8: compactness >= 0.95", "EC8"),
     ("ASCE7_setbackRatio", "ASCE 7 setback ratio", 0.2, True, "", "ASCE 7: setback ratio <= 0.20", "ASCE7"),
     ("ASCE7_holeRatio", "ASCE 7 hole ratio", 0.25, True, "", "ASCE 7: hole ratio <= 0.25", "ASCE7"),

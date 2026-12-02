@@ -171,7 +171,6 @@ function render() {
     getLineColor: (f) => (f.properties.id === state.sel ? [226, 163, 63, 255] : [235, 235, 235, 80]),
     getLineWidth: (f) => (f.properties.id === state.sel ? 2 : 0.5), lineWidthUnits: "pixels",
     material: { ambient: 0.55, diffuse: 0.6, shininess: 20, specularColor: [60, 64, 70] },
-    transitions: { getFillColor: 300 },
     updateTriggers: { getFillColor: [state.attr.name, state.ds, state.bOpacity], getLineColor: [state.sel], getLineWidth: [state.sel], getElevation: [state.ds] },
     onClick: (info) => { if (info.object) showPopup(info.object); else closePopup(); },
   }), ...aset.map((x) => new deck.PathLayer({ id: "arrows-" + x.key, data: x.data, getPath: (d) => d.path, getColor: [...hex(x.sp.color), 245],
