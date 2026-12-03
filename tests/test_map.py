@@ -17,7 +17,7 @@ def gdf():
     return gpd.GeoDataFrame(
         {
             "height": np.linspace(3, 30, 20),
-            "roof_material": ["metalic", "light_concrete", "asphalt", "dark_shadow"] * 5,
+            "rs_roof": ["metalic", "light_concrete", "asphalt", "dark_shadow"] * 5,
             "year": np.linspace(1950, 2020, 20),
             "EC8_eccentricityRatio": np.linspace(0, 0.6, 20),
             "other": ["a", "b"] * 10,
@@ -35,15 +35,15 @@ def _payload(html):
 
 def test_auto_attributes(gdf):
     names = [a.name for a in fm.auto_attributes(gdf)]
-    assert names[:4] == ["height", "roof_material", "year", "EC8_eccentricityRatio"]
+    assert names[:4] == ["height", "rs_roof", "year", "EC8_eccentricityRatio"]
     assert "other" in names
 
 
 def test_map_embeds_data(gdf, tmp_path):
-    m = fm.map_buildings(gdf, color_by="roof_material", out_html=tmp_path / "m.html")
+    m = fm.map_buildings(gdf, color_by="rs_roof", out_html=tmp_path / "m.html")
     p = _payload(m.html)
     assert len(p["datasets"]["Buildings"]["features"]) == 20
-    assert p["colorBy"] == "roof_material"
+    assert p["colorBy"] == "rs_roof"
     assert (tmp_path / "m.html").exists()
     assert "srcdoc" in m._repr_html_()
     assert "http.server" not in m.html
@@ -79,3 +79,25 @@ def test_raster_layer(gdf, tmp_path):
     assert r["url"].startswith("data:image/png;base64,") and len(r["coordinates"]) == 4
     arr = fm.RasterLayer(data[0], "A", bounds=(-79.52, 8.98, -79.51, 8.99), hillshade=True).to_js()
     assert arr["name"] == "A"
+
+
+def test_topic_default_rasters_and_fixed_color():
+    import pytest
+
+    t = fm.Topic("Sizes", fixed_color="#d9d9d9", default_rasters=["DTM"], rasters=["DTM", "DSM"])
+    js = t.to_js()
+    assert js["fixedColor"] == "#d9d9d9" and js["defaultRasters"] == ["DTM"]
+    assert fm.Topic("x").to_js()["defaultRasters"] is None   # None: the `rasters` ones stay the active ones
+    assert fm.Topic("x", default_rasters=[]).to_js()["defaultRasters"] == []
+    with pytest.raises(ValueError):
+        fm.Topic("bad", fixed_color="gray").to_js()
+
+
+def test_html_has_no_hillshade_and_separate_popup(tmp_path):
+    import geopandas as gpd
+    from shapely.geometry import box
+
+    g = gpd.GeoDataFrame({"id": ["a"], "height": [9.0]}, geometry=[box(-79.5, 9.0, -79.4999, 9.0001)], crs=4326)
+    html = fm.map_buildings(g, out_html=tmp_path / "m.html").html
+    assert "hillshade" not in html.lower().replace("hillshade=", "")
+    assert '<aside id="popup"' in html and 'id="right"' in html

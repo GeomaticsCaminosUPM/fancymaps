@@ -13,7 +13,7 @@ so internet is needed to view them.
    import fancymaps as fm
 
    fm.map_buildings(gdf)  # attributes auto-detected from column names
-   fm.map_buildings(gdf, color_by="roof_material",
+   fm.map_buildings(gdf, color_by="rs_roof",
                     rasters=[fm.RasterLayer("dsm.tif", "DSM", hillshade=True)])
 
 ``map_buildings`` returns a :class:`~fancymaps.BuildingMap` with
@@ -46,10 +46,10 @@ Presets
 :mod:`fancymaps.presets` holds ready-made attributes: ``HEIGHT``,
 ``N_FLOORS``, ``YEAR``, ``FIRST_YEAR``, ``LAST_YEAR``, ``ROOF_MATERIAL``
 (``dark_shadow``, ``metallic``, ``light_concrete``, ``asphalt``, ``tile``,
-``concrete``; aliases ``metalic``, ``bright_concrete``), ``ROOF_TYPE``,
+``concrete``, aliases ``metalic``, ``bright_concrete``), ``ROOF_TYPE``,
 ``ROOF_INCLINATION``, ``CODE_QUALITY``, ``STRUCTURAL_SYSTEM``,
 ``RELATIVE_POSITION``, the source columns ``GEOMETRY_SOURCE``, ``HEIGHT_SOURCE``,
-``N_FLOORS_SOURCE``, ``HEIGHT_COLUMN`` (one fixed colour per source; other names are grey) and ``FOOTPRINT_NORMS`` (the footprint_attributes
+``N_FLOORS_SOURCE``, ``HEIGHT_COLUMN`` (one fixed colour per source, other names are grey) and ``FOOTPRINT_NORMS`` (the footprint_attributes
 shape/regularity indices with their code limits).
 
 Rasters
@@ -79,11 +79,14 @@ offered in "Color by", the 2D or 3D view, the rasters shown and listed, the arro
 
 .. code-block:: python
 
-   fm.Topic("Building sizes", color_by="size_L1", view="2d", popup=["size_L1", "size_L2"],
+   fm.Topic("Building sizes", color_by="sizeL1", view="2d", popup=["sizeL1", "sizeL2"],
             arrows=[fm.Arrow(segments="_arr_L1", label="L1", bidirectional=True)])
 
-3D is disabled when no building has a height. A click on a building shows the topic's ``popup``
-columns; every other column sits behind an "All columns" expander (columns whose name starts with
+A topic switches every raster off and only its ``default_rasters`` on (``rasters`` when that is None).
+``fixed_color="#d9d9d9"`` paints all buildings one light gray without a colour legend.
+3D is disabled when no building has a height. A click on a building opens its own panel (next to the plots, which
+stay open) with the topic's ``popup``
+columns. Every other column sits behind an "All columns" expander (columns whose name starts with
 ``_`` are never listed).
 
 Arrows
@@ -111,9 +114,10 @@ bar of buildings that comply.
 3D, terrain and basemaps
 ------------------------
 
-In 3D mode the buildings are extruded and the terrain is shown in relief (open elevation tiles). A slider sets
-the **terrain exaggeration** (``terrain_exaggeration``, default 1.5; flat cities need more) and a checkbox
-turns the hillshade on or off. Buildings sit on the terrain.
+In 3D mode the buildings are extruded and the terrain is real 3D relief (open elevation tiles): the basemap is
+draped on the terrain mesh, there is no hillshade shading, and the camera is tilted at least 55 degrees so the relief
+is visible. A slider sets the **terrain exaggeration** (``terrain_exaggeration``, default 1.5, flat cities need
+more). Buildings sit on the ground.
 
 Basemaps: ``light``, ``dark`` (Esri canvases), ``esri_street``, ``esri_topo``, ``satellite``,
 ``esri_clarity``, ``sentinel2``, ``google_hybrid`` and ``google_satellite``. OpenStreetMap's own raster
@@ -123,7 +127,7 @@ basemap, the buildings and each raster.
 Size and performance
 --------------------
 
-Coordinates are rounded to ``precision`` (1e-6 deg is about 0.1 m); pass
+Coordinates are rounded to ``precision`` (1e-6 deg is about 0.1 m). Pass
 ``simplify=<metres>`` to simplify geometries. Hundreds of thousands of
 buildings render smoothly via WebGL, but the HTML grows about 0.3 KB per
 building.

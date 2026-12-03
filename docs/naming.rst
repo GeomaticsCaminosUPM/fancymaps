@@ -18,30 +18,30 @@ Columns with a preset
      - Notes
    * - ``height``
      - continuous
-     - metres; also the extrusion height (``height_col``, default ``"height"``); 3D is off without heights
-   * - ``n_floors``
+     - metres. Also the extrusion height (``height_col``, default ``"height"``). 3D is off without heights
+   * - ``nFloors``
      - continuous
      - count of floors
-   * - ``year``, ``first_construction_year``, ``last_modification_year``, ``decade``
+   * - ``year``, ``rs_firstConstructionYear``, ``rs_lastModificationYear``, ``decade``
      - continuous
-     - years (``first_construction_year`` is drawn on 1975 to 2015)
-   * - ``first_construction_wsf``, ``first_construction_ghsl``
+     - years (``rs_firstConstructionYear`` is drawn on 1975 to 2015)
+   * - ``wsf_firstConstructionYear``, ``ghsl_firstConstructionYear``
      - continuous
      - WSF Evolution (1985 to 2015) and GHS-BUILT-S years
-   * - ``roof_material``
+   * - ``rs_roof``
      - categorical
-     - ``dark_shadow``, ``metallic``, ``light_concrete``, ``asphalt``, ``tile``, ``concrete``, ``unknown``;
+     - ``dark_shadow``, ``metallic``, ``light_concrete``, ``asphalt``, ``tile``, ``concrete``, ``unknown``.
        ``metalic``, ``metal`` and ``bright_concrete`` are accepted
-   * - ``roof_type``
+   * - ``roofType``
      - categorical
      - ``flat``, ``inclined``, ``gable``, ``hip``, ``mixed``, ``unknown``
-   * - ``roof_inclination``
+   * - ``roofInclination``
      - continuous
      - degrees
-   * - ``code_quality``
+   * - ``codeQuality``
      - categorical
      - ``pre_code``, ``low_code``, ``medium_code``, ``high_code``
-   * - ``structural_system``
+   * - ``structuralSystem``
      - categorical
      - ``ADO``, ``CR``, ``M``, ``W`` (other codes get automatic colours)
    * - ``blockPosition``, ``relativePosition``
@@ -52,7 +52,7 @@ Norm columns
 ------------
 
 Columns named like ``footprint_attributes`` outputs (``{NORM}_{param}``) are drawn green to red against the
-code limit; the chart is the share of buildings equal or better than each value.
+code limit. The chart is the share of buildings equal or better than each value.
 
 .. list-table::
    :header-rows: 1
@@ -79,7 +79,7 @@ code limit; the chart is the share of buildings equal or better than each value.
    * - ``CSCR2010_eccentricityRatio``, ``NTC23_setbackRatio``, ``NTC23_holeRatio``
      - 0.25, 0.4, 0.4
      - at most the limit
-   * - ``slenderness_bbox``, ``slenderness_inertia``
+   * - ``slendernessBbox``, ``slendernessInertia``
      - 4.0
      - at most the limit
 
@@ -124,7 +124,7 @@ Topic and Arrow arguments
      - Arguments
    * - ``Topic``
      - ``name``, ``color_by``, ``attributes``, ``view`` (``"2d"`` or ``"3d"``), ``rasters``, ``available_rasters``,
-       ``arrows``, ``popup``, ``basemap``, ``description``
+       ``default_rasters``, ``fixed_color``, ``arrows``, ``popup``, ``basemap``, ``description``
    * - ``Arrow``
      - ``segments`` or ``col`` (+ ``length_col``, ``length_m``, ``scale``), ``label``, ``bidirectional``,
        ``style`` (``"arrow"`` or ``"dimension"``), ``width``, ``dash``, ``gray``, ``note``, ``visible``
@@ -132,7 +132,8 @@ Topic and Arrow arguments
 Source prefixes
 ---------------
 
-``fancymaps`` uses your column names as they are. In the other packages source columns are
-``<source>_<quantity>`` (``survey_height``, ``cadaster_n_floors``, ``photo_height``, ...): ``survey_`` field
+``fancymaps`` uses your column names as they are. The full naming convention (camelCase words, ``rs_`` for
+remote sensing) lives in the exposure_database documentation. Source columns there are
+``<source>_<quantity>`` (``survey_height``, ``cadaster_nFloors``, ``photo_height``, ...): ``survey_`` field
 survey, ``cadaster_`` cadaster, ``photo_`` photogrammetry or lidar, ``vantor_``, ``overture_``, ``osm_``,
-``gba_``, ``microsoft_``. Map their consolidated results (``height``, ``n_floors``, ``year``) with the presets.
+``gba_``, ``microsoft_``. Map their consolidated results (``height``, ``nFloors``, ``year``) with the presets.

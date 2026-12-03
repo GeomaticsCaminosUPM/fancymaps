@@ -21,7 +21,6 @@
   </div>
   <div class="ctl hidden" id="terrain-box">
     <label>Terrain exaggeration <input type="range" id="exTerrain" min="0" max="6" step="0.1" value="1.5"></label>
-    <label class="chk"><input type="checkbox" id="hillshadeCb" checked> Hillshade</label>
   </div>
   <div id="legend"></div>
   <div id="rlegends"></div>
@@ -30,8 +29,8 @@
 <aside id="right" class="panel">
   <div class="head"><h2 id="chartTitle">Distribution</h2><button id="closePlots" title="Close">×</button></div>
   <div id="chart"></div>
-  <div id="popup" class="hidden"><div class="head"><h2>Selected building</h2><button id="popup-close" title="Close">×</button></div><div id="popup-body"></div></div>
 </aside>
+<aside id="popup" class="panel hidden"><div class="head"><h2>Selected building</h2><button id="popup-close" title="Close">×</button></div><div id="popup-body"></div></aside>
 <script id="payload" type="application/json">__PAYLOAD__</script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/deck.gl@9.0.38/dist.min.js"></script>

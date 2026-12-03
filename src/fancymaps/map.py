@@ -152,7 +152,7 @@ def map_buildings(
 
     Example:
         >>> import fancymaps as fm
-        >>> fm.map_buildings(gdf, color_by="roof_material", out_html="map.html")
+        >>> fm.map_buildings(gdf, color_by="rs_roof", out_html="map.html")
     """
     basemap = _ALIASES.get(basemap, basemap)
     if basemap not in BASEMAPS:

@@ -16,7 +16,7 @@ YEAR_RAMP = ["#59305c", "#564c8c", "#568c9e", "#8cbf6e", "#e8c547"]
 
 #: Roof classes; aliases cover the spellings used across the packages.
 ROOF_MATERIAL = CategoricalAttribute(
-    "roof_material", "Roof material",
+    "rs_roof", "Roof material",
     colors={
         "dark_shadow": "#8744ad", "metallic": "#4299e1", "light_concrete": "#f2e3b3",
         "asphalt": "#6b7280", "tile": "#c8553d", "concrete": "#b8b8b0", "unknown": "#c9c9c2",
@@ -25,36 +25,36 @@ ROOF_MATERIAL = CategoricalAttribute(
 )  # fmt: skip
 
 HEIGHT = ContinuousAttribute("height", "Height", BLUES, vmin=0, unit=" m")
-N_FLOORS = ContinuousAttribute("n_floors", "Number of floors", BLUES, vmin=1, integer=True)
+N_FLOORS = ContinuousAttribute("nFloors", "Number of floors", BLUES, vmin=1, integer=True)
 YEAR = ContinuousAttribute("year", "Construction year", YEAR_RAMP, integer=True)
 FIRST_YEAR = ContinuousAttribute(
-    "first_construction_year", "First construction year", YEAR_RAMP, vmin=1975, vmax=2015, integer=True
+    "rs_firstConstructionYear", "First construction year", YEAR_RAMP, vmin=1975, vmax=2015, integer=True
 )
 WSF_YEAR = ContinuousAttribute(
-    "first_construction_wsf", "Year (WSF Evolution)", YEAR_RAMP, vmin=1985, vmax=2015, integer=True
+    "wsf_firstConstructionYear", "Year (WSF Evolution)", YEAR_RAMP, vmin=1985, vmax=2015, integer=True
 )
 GHSL_YEAR = ContinuousAttribute(
-    "first_construction_ghsl", "Year (GHS-BUILT-S)", YEAR_RAMP, vmin=1975, vmax=2015, integer=True
+    "ghsl_firstConstructionYear", "Year (GHS-BUILT-S)", YEAR_RAMP, vmin=1975, vmax=2015, integer=True
 )
 LAST_YEAR = ContinuousAttribute(
-    "last_modification_year", "Last modification year", YEAR_RAMP, integer=True
+    "rs_lastModificationYear", "Last modification year", YEAR_RAMP, integer=True
 )
 DECADE = ContinuousAttribute("decade", "Construction decade", YEAR_RAMP, integer=True)
 ROOF_TYPE = CategoricalAttribute(
-    "roof_type", "Roof type",
+    "roofType", "Roof type",
     colors={"flat": "#4299e1", "inclined": "#e2793f", "gable": "#e2a33f",
             "hip": "#4fbf8f", "mixed": "#8744ad", "unknown": "#9e9d94"},
 )  # fmt: skip
 ROOF_INCLINATION = ContinuousAttribute(
-    "roof_inclination", "Roof inclination", ["#cde2fb", "#e2c23f", "#c0392b"], vmin=0, unit="°"
+    "roofInclination", "Roof inclination", ["#cde2fb", "#e2c23f", "#c0392b"], vmin=0, unit="°"
 )
 CODE_QUALITY = CategoricalAttribute(
-    "code_quality", "Code quality",
+    "codeQuality", "Code quality",
     colors={"pre_code": "#c0392b", "low_code": "#e2a33f", "medium_code": "#4fbf8f",
             "high_code": "#3987e5"},
 )  # fmt: skip
 STRUCTURAL_SYSTEM = CategoricalAttribute(
-    "structural_system", "Structural system",
+    "structuralSystem", "Structural system",
     colors={"ADO": "#8744ad", "CR": "#4299e1", "M": "#e2a33f", "W": "#4fbf8f"},
 )  # fmt: skip
 RELATIVE_POSITION = CategoricalAttribute(
@@ -74,18 +74,18 @@ BLOCK_POSITION = CategoricalAttribute(
 SOURCE_COLORS = {
     "overture": "#0072B2", "osm": "#009E73", "gba": "#E69F00", "microsoft": "#CC79A7",
     "cadaster": "#56B4E9", "vantor": "#F0E442", "photo": "#7B3294", "user_survey": "#D55E00",
-    "height": "#9e9d94",  # n_floors_source / n_floors_column = "height": derived from the height, not counted
+    "height": "#9e9d94",  # nFloorsSource / nFloorsColumn = "height": derived from the height, not counted
 }  # fmt: skip
 _SRC_LABELS = {"user_survey": "User survey", "osm": "OSM", "gba": "GBA"}
 GEOMETRY_SOURCE = CategoricalAttribute(
-    "geometry_source", "Geometry source",
+    "geometrySource", "Geometry source",
     colors={k: v for k, v in SOURCE_COLORS.items() if k != "height" and k != "photo"}, labels=_SRC_LABELS,
 )
 HEIGHT_SOURCE = CategoricalAttribute(
-    "height_source", "Height source",
+    "heightSource", "Height source",
     colors={k: v for k, v in SOURCE_COLORS.items() if k != "height"}, labels=_SRC_LABELS,
 )
-N_FLOORS_SOURCE = CategoricalAttribute("n_floors_source", "Floors source", colors=dict(SOURCE_COLORS), labels=_SRC_LABELS)
+N_FLOORS_SOURCE = CategoricalAttribute("nFloorsSource", "Floors source", colors=dict(SOURCE_COLORS), labels=_SRC_LABELS)
 
 
 def _column_colors(kind: str) -> dict[str, str]:
@@ -94,13 +94,13 @@ def _column_colors(kind: str) -> dict[str, str]:
     return {f"{p}_{kind}": SOURCE_COLORS[s] for p, s in prefix.items()}
 
 
-#: Winning column (e.g. ``overture_n_floors``), coloured like its source.
+#: Winning column (e.g. ``overture_nFloors``), coloured like its source.
 HEIGHT_COLUMN = CategoricalAttribute(
-    "height_column", "Height column",
-    colors={**_column_colors("height"), **{k: v for k, v in _column_colors("n_floors").items()}},
+    "heightColumn", "Height column",
+    colors={**_column_colors("height"), **{k: v for k, v in _column_colors("nFloors").items()}},
 )
 N_FLOORS_COLUMN = CategoricalAttribute(
-    "n_floors_column", "Floors column", colors={**_column_colors("n_floors"), "height": SOURCE_COLORS["height"]}
+    "nFloorsColumn", "Floors column", colors={**_column_colors("nFloors"), "height": SOURCE_COLORS["height"]}
 )
 
 # (column, label, limit, worse_is_high, unit, criteria, family) -- the best-grade ("regular" / grade A) boundary of
@@ -119,8 +119,9 @@ _NORMS = [
     ("CSCR2010_eccentricityRatio", "CSCR-2010 eccentricity ratio", 0.05, True, "", "CSCR-2010: eccentricity <= 0.05", "CSCR2010"),
     ("NTC23_setbackRatio", "NTC-23 setback ratio", 0.4, True, "", "NTC-23: setback ratio <= 0.40", "NTC23"),
     ("NTC23_holeRatio", "NTC-23 hole ratio", 0.4, True, "", "NTC-23: hole ratio <= 0.40", "NTC23"),
-    ("slenderness_bbox", "Slenderness (bbox)", 4.0, True, "", "Slenderness (bbox) <= 4.0", "slenderness"),
-    ("slenderness_inertia", "Slenderness (inertia)", 4.0, True, "", "Slenderness (inertia) <= 4.0", "slenderness"),
+    ("NTC23_heightSlenderness", "NTC-23 height slenderness", 2.5, True, "", "NTC-23: H / B <= 2.5", "NTC23"),
+    ("slendernessBbox", "Slenderness (bbox)", 4.0, True, "", "Slenderness (bbox) <= 4.0", "slenderness"),
+    ("slendernessInertia", "Slenderness (inertia)", 4.0, True, "", "Slenderness (inertia) <= 4.0", "slenderness"),
 ]  # fmt: skip
 FOOTPRINT_NORMS = [NormAttribute(c, lb, li, w, u, cr, f) for c, lb, li, w, u, cr, f in _NORMS]
 
@@ -165,7 +166,7 @@ def auto_attributes(gdf, generic: bool = True, max_classes: int = 12) -> list[At
 def structural_system_for(values) -> CategoricalAttribute:
     """Structural-system attribute: fixed colors for known codes, auto for the rest."""
     base = dict(STRUCTURAL_SYSTEM.colors)
-    extra = CategoricalAttribute.auto("structural_system", values).colors
+    extra = CategoricalAttribute.auto("structuralSystem", values).colors
     for k, v in extra.items():
         base.setdefault(k, v)
-    return CategoricalAttribute("structural_system", "Structural system", base)
+    return CategoricalAttribute("structuralSystem", "Structural system", base)

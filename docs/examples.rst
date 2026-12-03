@@ -12,7 +12,7 @@ The notebook is a step-by-step tour on 911 buildings of Mata Redonda (San José,
 - **rasters**, **topics**, **arrows**, basemaps, terrain and presentation mode
 - the **class-matching widget** and tips to shrink the saved HTML
 
-Outputs are not stored; run it in Colab or locally (about 1 minute).
+Outputs are not stored. Run it in Colab or locally (about 1 minute).
 
 .. toctree::
    :maxdepth: 1

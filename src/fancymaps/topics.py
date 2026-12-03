@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Sequence
 
@@ -31,8 +32,9 @@ class Arrow:
         scale: With ``col``: multiplier for ``length_col`` values.
         label: Legend text.
         bidirectional: Marks at both ends (heads or ticks) instead of only at the tip.
-        style: ``"arrow"`` (small arrow head) or ``"dimension"`` (line ending in short perpendicular
-            ticks, like a dimension line in a drawing).
+        style: ``"arrow"`` (thick line with an arrow head) or ``"dimension"`` (thin line ending in a
+            short perpendicular tick at both ends and no head, like a dimension line in a drawing).
+            With ``dash`` a dimension line is dotted/dashed.
         width: Line width in pixels (thickness distinguishes sets).
         dash: ``(dash, gap)`` pattern in multiples of the width, or None for a solid line.
         gray: Grey level, 0 = black (default) to 1 = white; mirrored in dark mode.
@@ -87,10 +89,16 @@ class Topic:
         attributes: Attribute names offered in "Color by" for this topic (default: all).
         view: ``"3d"`` (extruded, tilted) or ``"2d"`` (flat, top-down). Falls back to 2D
             when no building has a height.
-        rasters: Names (or name fragments) of the raster layers switched on for this topic.
+        rasters: Names (or name fragments) of the raster layers listed for this topic (and switched
+            on when ``default_rasters`` is None).
         arrows: ``Arrow`` specs (or a column name for a simple arrow).
         available_rasters: Raster names (or fragments) listed in the "Raster layers" section for
             this topic (default: the ones in ``rasters``). Other layers are hidden from the list.
+        default_rasters: Raster names (or fragments) switched on when the topic is chosen. Choosing a
+            topic first switches EVERY raster off, then only these on (None: the ``rasters`` ones; an
+            empty list: none).
+        fixed_color: Hex colour (e.g. ``"#d9d9d9"``) for every building: no colour legend or chart, the
+            buildings stay clickable and "Color by" offers "None (light gray)" plus the attributes.
         popup: Columns shown when a building is clicked; all others sit behind an
             "All columns" expander. Default: the topic's attributes.
         basemap: Optional basemap key to switch to (e.g. ``"satellite"``).
@@ -107,6 +115,8 @@ class Topic:
     basemap: str | None = None
     description: str = ""
     available_rasters: Sequence[str] | None = None
+    default_rasters: Sequence[str] | None = None
+    fixed_color: str | None = None
 
     def arrow_list(self) -> list[Arrow]:
         """Arrows as a list of :class:`Arrow`."""
@@ -120,10 +130,14 @@ class Topic:
         """JSON-able dict for the page."""
         if self.view not in ("2d", "3d"):
             raise ValueError("view must be '2d' or '3d'")
+        if self.fixed_color is not None and not re.fullmatch(r"#[0-9a-fA-F]{6}", self.fixed_color):
+            raise ValueError("fixed_color must be a hex colour such as '#d9d9d9'")
         return {"name": self.name, "colorBy": self.color_by,
                 "attributes": list(self.attributes) if self.attributes else None,
                 "view": self.view, "rasters": list(self.rasters),
                 "arrows": [a.to_js() for a in self.arrow_list()],
                 "popup": list(self.popup) if self.popup else None,
                 "basemap": self.basemap, "description": self.description,
-                "availableRasters": list(self.available_rasters) if self.available_rasters is not None else None}
+                "availableRasters": list(self.available_rasters) if self.available_rasters is not None else None,
+                "defaultRasters": list(self.default_rasters) if self.default_rasters is not None else None,
+                "fixedColor": self.fixed_color}

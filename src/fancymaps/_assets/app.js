@@ -9,7 +9,7 @@ const rgb = (c) => `rgb(${c.join(",")})`;
 const num = (v) => (typeof v === "number" && isFinite(v) ? v : null);
 const pct = (sorted, q) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.round(q * (sorted.length - 1)))] : 0);
 const fmt = (v, a) => (v === null || v === undefined ? "–" : typeof v === "number" ? (a && a.integer ? Math.round(v) : +v.toFixed(2)) + (a && a.unit ? a.unit : "") : v);
-const pretty = (s) => String(s).replace(/_/g, " ");
+const pretty = (s) => String(s).replace(/_/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/^([A-Z])/, "$1");
 
 // the first topic's basemap is the starting basemap (switching at load time would leave it blank)
 if (P.topics && P.topics.length && P.topics[0].basemap && P.basemaps[P.topics[0].basemap]) P.basemap = P.topics[0].basemap;
@@ -20,7 +20,7 @@ for (const ds of Object.values(P.datasets)) {
   ds.features.forEach((f, i) => { const p = f.properties; for (const n of names) { const v = ds.cols[n][i]; if (v !== null && v !== undefined) p[n] = v; } });
   delete ds.cols;
 }
-const state = { exag: 1.5, arrowOff: new Set(), arrows: [], topicIdx: 0, popupCols: null, bOpacity: 0.9, ds: Object.keys(P.datasets)[0], attr: null, is3D: !!P.hasHeight, sel: null, tour: false, ranges: {} };
+const state = { exag: 1.5, arrowOff: new Set(), arrows: [], topicIdx: 0, popupCols: null, bOpacity: 0.9, ds: Object.keys(P.datasets)[0], attr: null, is3D: !!P.hasHeight, sel: null, tour: false, ranges: {}, fixed: null, tries: 0 };
 state.attr = P.attributes.find((a) => a.name === P.colorBy) || P.attributes[0];
 const feats = () => P.datasets[state.ds].features;
 
@@ -56,6 +56,7 @@ function catKey(a, v) {
   return a.colors[k] ? k : null;
 }
 function colorOf(f) {
+  if (state.fixed) return state.fixed;  // topic with one fixed colour (e.g. light gray)
   const a = state.attr, v = f.properties[a.name];
   if (a.kind === "categorical") { const k = catKey(a, v); return hex(k ? a.colors[k] : UNL); }
   const n = num(v); if (n === null) return hex(UNL);
@@ -70,12 +71,12 @@ for (const [id, b] of Object.entries(P.basemaps)) {
   layers.push({ id: "bm-" + id, type: "raster", source: "bm-" + id, layout: { visibility: id === P.basemap ? "visible" : "none" } });
 }
 sources.dem = { type: "raster-dem", tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], tileSize: 256, maxzoom: 15, encoding: "terrarium", attribution: "Elevation: AWS Terrain Tiles" };
-if (P.terrain) layers.push({ id: "hillshade", type: "hillshade", source: "dem", layout: { visibility: "none" }, paint: { "hillshade-exaggeration": 0.5, "hillshade-shadow-color": "#3d3d3d", "hillshade-highlight-color": "#ffffff", "hillshade-accent-color": "#7a7a7a" } });
 P.rasters.forEach((r, i) => {
   sources["r" + i] = { type: "image", url: r.url, coordinates: r.coordinates };
   layers.push({ id: "r" + i, type: "raster", source: "r" + i, paint: { "raster-opacity": r.opacity, "raster-fade-duration": 0, "raster-resampling": "nearest" }, layout: { visibility: r.visible ? "visible" : "none" } });
 });
 const map = new maplibregl.Map({ container: "map", style: { version: 8, sources, layers }, bounds: P.bounds, fitBoundsOptions: { padding: 60 }, pitch: P.hasHeight ? P.pitch : 0, maxPitch: 85, maxZoom: 24, attributionControl: { compact: true } });
+const pitch3d = () => (P.terrain ? Math.max(P.pitch, 55) : P.pitch);  // relief is only readable when tilted
 const overlay = new deck.MapboxOverlay({ layers: [] });
 map.addControl(overlay);
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
@@ -120,12 +121,15 @@ function sampleGround() {
   if (!P.terrain || !state.is3D || !map.getTerrain()) return;
   try {
     const fc = P.datasets[state.ds];
+    // queryTerrainElevation is relative to the elevation under the map centre: add it back for absolute metres
+    const base = (map.transform && map.transform.elevation) || 0;
     const zs = fc.features.map((f) => {
       const ring = f.geometry.type === "Polygon" ? f.geometry.coordinates[0] : f.geometry.coordinates[0][0];
       const c = ring.reduce((a, p) => [a[0] + p[0] / ring.length, a[1] + p[1] / ring.length], [0, 0]);
-      const z = map.queryTerrainElevation(c); return z === null || z === undefined ? 0 : z;
+      const z = map.queryTerrainElevation(c); return z === null || z === undefined ? 0 : z + base;
     });
     if (zs.some((z) => z !== 0)) { ground[state.ds] = withZ(fc, zs); groundZ[state.ds] = zs; render(); }
+    else if (state.tries++ < 4) map.once("idle", sampleGround);  // elevation tiles still loading
   } catch (e) { console.warn("terrain sampling failed", e); }
 }
 function data() { return state.is3D && P.terrain && ground[state.ds] ? ground[state.ds] : P.datasets[state.ds]; }
@@ -197,22 +201,24 @@ function render() {
     getLineColor: (f) => (f.properties.id === state.sel ? [226, 163, 63, 255] : [235, 235, 235, 80]),
     getLineWidth: (f) => (f.properties.id === state.sel ? 2 : 0.5), lineWidthUnits: "pixels",
     material: { ambient: 0.55, diffuse: 0.6, shininess: 20, specularColor: [60, 64, 70] },
-    updateTriggers: { getFillColor: [state.attr.name, state.ds, state.bOpacity], getLineColor: [state.sel], getLineWidth: [state.sel], getElevation: [state.ds] },
+    updateTriggers: { getFillColor: [state.attr.name, state.ds, state.bOpacity, String(state.fixed)], getLineColor: [state.sel], getLineWidth: [state.sel], getElevation: [state.ds] },
     onClick: (info) => { if (info.object) showPopup(info.object); else closePopup(); },
   }), ...aset.flatMap((x) => {
     // arrows are never coloured: grey level (mirrored in dark mode), pattern and width tell the sets apart
     const g = Math.round(255 * (dark ? 1 - x.sp.gray : x.sp.gray)), dashed = x.sp.dash && x.sp.dash.length === 2;
-    const base = { widthUnits: "pixels", getWidth: x.sp.width, getColor: [g, g, g, 245], capRounded: true, jointRounded: true, pickable: false, getPath: (d) => d };
+    const base = { widthUnits: "pixels", getWidth: x.sp.width, getColor: [g, g, g, 245], capRounded: !dashed, jointRounded: true, pickable: false, getPath: (d) => d };
     return [
       new deck.PathLayer({ ...base, id: "ash-" + x.key, data: x.shaft, ...(dashed ? { getDashArray: x.sp.dash, dashJustified: false, extensions: [new deck.PathStyleExtension({ dash: true })] } : {}) }),
-      new deck.PathLayer({ ...base, id: "acp-" + x.key, data: x.caps }),
+      new deck.PathLayer({ ...base, capRounded: true, id: "acp-" + x.key, data: x.caps }),
     ];
   })] });
 }
 
 // ---- legend & chart ----
 function legend() {
-  const a = state.attr, el = $("legend"); el.innerHTML = ""; $("chartTitle").textContent = a.label;
+  const a = state.attr, el = $("legend"); el.innerHTML = "";
+  if (state.fixed) { $("chartTitle").textContent = "Buildings"; $("chart").innerHTML = ""; arrowLegend(); return; }
+  $("chartTitle").textContent = a.label;
   const head = `<h2 class="lt">${a.label}</h2>`;
   const counts = {};
   if (a.kind === "categorical") {
@@ -268,8 +274,14 @@ function arrowLegend() {
   if (!state.arrows.length) return;
   const el = $("legend"), dark = document.body.classList.contains("dark");
   const swatch = (a) => {
-    const g = Math.round(255 * (dark ? 1 - a.gray : a.gray)), d = a.dash && a.dash.length === 2 ? a.dash.map((v) => +(v * a.width).toFixed(1)).join(",") : "";
-    return `<svg width="38" height="12" style="flex:none"><line x1="1" y1="6" x2="37" y2="6" stroke="rgb(${g},${g},${g})" stroke-width="${a.width}" ${d ? `stroke-dasharray="${d}"` : ""}/></svg>`;
+    const g = Math.round(255 * (dark ? 1 - a.gray : a.gray)), c = `rgb(${g},${g},${g})`, dashed = a.dash && a.dash.length === 2;
+    const d = dashed ? a.dash.map((v) => +(v * a.width).toFixed(1)).join(",") : "", w = a.width;
+    const shaft = `<line x1="2" y1="7" x2="${a.style === "dimension" ? 36 : 30}" y2="7" stroke="${c}" stroke-width="${w}" ${d ? `stroke-dasharray="${d}"` : ""}/>`;
+    // dimension line: perpendicular tick at both ends, no head; arrow: solid head at the tip
+    const ends = a.style === "dimension"
+      ? `<line x1="2" y1="2" x2="2" y2="12" stroke="${c}" stroke-width="1.4"/><line x1="36" y1="2" x2="36" y2="12" stroke="${c}" stroke-width="1.4"/>`
+      : `<path d="M28,2 L37,7 L28,12 Z" fill="${c}"/>`;
+    return `<svg width="40" height="14" style="flex:none">${shaft}${ends}</svg>`;
   };
   const note = state.arrows.map((a) => a.note).find((n) => n);
   el.insertAdjacentHTML("beforeend", "<div class='crit' style='margin-top:8px'>Arrows</div>" + state.arrows.map((a, i) =>
@@ -337,8 +349,9 @@ Object.keys(P.datasets).forEach((k) => dsSel.add(new Option(k, k)));
 if (Object.keys(P.datasets).length > 1) $("dataset-row").classList.remove("hidden");
 dsSel.onchange = () => { state.ds = dsSel.value; computeRanges(); legend(); render(); fit(); };
 const aSel = $("attribute");
-function fillAttrs(names) {
+function fillAttrs(names, fixed) {
   aSel.innerHTML = "";
+  if (fixed) aSel.add(new Option("None (light gray)", "__none"));
   const list = P.attributes.filter((a) => !names || names.includes(a.name));
   for (const f of [...new Set(list.map((a) => a.family))]) {
     const group = list.filter((a) => a.family === f);
@@ -348,8 +361,9 @@ function fillAttrs(names) {
 }
 fillAttrs(null);
 aSel.value = state.attr.name;
-aSel.onchange = () => setAttr(P.attributes.find((a) => a.name === aSel.value));
-function setAttr(a) { state.attr = a; aSel.value = a.name; legend(); rasterLegends(); render(); }
+aSel.onchange = () => { if (aSel.value === "__none") setFixed(state.fixedHex); else setAttr(P.attributes.find((a) => a.name === aSel.value)); };
+function setFixed(c) { state.fixedHex = c; state.fixed = hex(c); aSel.value = "__none"; legend(); rasterLegends(); render(); }
+function setAttr(a) { state.fixed = null; state.attr = a; aSel.value = a.name; legend(); rasterLegends(); render(); }
 const bmSel = $("basemap");
 Object.entries(P.basemaps).forEach(([k, b]) => bmSel.add(new Option(b.label, k)));
 bmSel.value = P.basemap;
@@ -389,27 +403,26 @@ P.rasters.forEach((r, i) => {
   $("rasters").appendChild(d);
 });
 if (!P.rasters.length) $("rasters").innerHTML = '<div class="crit">No raster layers.</div>';
-function fit() { map.fitBounds(P.bounds, { padding: 60, pitch: state.is3D ? P.pitch : 0, duration: 500 }); }
+function fit() { map.fitBounds(P.bounds, { padding: 60, pitch: state.is3D ? pitch3d() : 0, duration: 500 }); }
 function applyTerrain() {
   if (!P.terrain) return;
   try {
-    if (state.is3D) { map.setTerrain({ source: "dem", exaggeration: state.exag }); map.once("idle", sampleGround); }
+    if (state.is3D) { state.tries = 0; map.setTerrain({ source: "dem", exaggeration: state.exag }); map.once("idle", sampleGround); }
     else map.setTerrain(null);
-    whenReady(() => map.setLayoutProperty("hillshade", "visibility", state.is3D && $("hillshadeCb").checked ? "visible" : "none"));
   } catch (e) { console.warn("terrain unavailable", e); }
   $("terrain-box").classList.toggle("hidden", !(P.terrain && state.is3D));
 }
 function setThreeD(on) {
   if (!P.hasHeight) return;
   state.is3D = on; applyTerrain();
-  $("btn3d").classList.toggle("on", on); map.easeTo({ pitch: on ? P.pitch : 0, duration: 600 }); render(); }
+  $("btn3d").classList.toggle("on", on); map.easeTo({ pitch: on ? pitch3d() : 0, duration: 600 }); render(); }
 function setDark(on) {
   document.body.classList.toggle("dark", on);
   $("btnTheme").innerHTML = on ? ICONS.sun : ICONS.moon;
   $("btnTheme").title = on ? "Light mode" : "Dark mode";
   if (["light", "dark"].includes(bmSel.value) && P.basemaps[on ? "dark" : "light"]) { bmSel.value = on ? "dark" : "light"; bmSel.onchange(); }
 }
-function setPlots(open) { $("right").classList.toggle("closed", !open); $("btnPlots").classList.toggle("on", open); }
+function setPlots(open) { $("right").classList.toggle("closed", !open); document.body.classList.toggle("plots-closed", !open); $("btnPlots").classList.toggle("on", open); }
 function setPresentation(on) { document.body.classList.toggle("presentation", on); $("btnPresent").classList.toggle("on", on); }
 document.addEventListener("keydown", (e) => {
   if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return;
@@ -434,15 +447,15 @@ function setRasters(names, avail) {
   rasterLegends();
 }
 function setTopic(t) {
-  fillAttrs(t.attributes);
+  fillAttrs(t.attributes, t.fixedColor);
   const a = P.attributes.find((x) => x.name === t.colorBy && (!t.attributes || t.attributes.includes(x.name))) || P.attributes.find((x) => !t.attributes || t.attributes.includes(x.name));
   state.arrows = t.arrows || []; state.arrowOff = new Set(state.arrows.map((a, i) => (a.visible === false ? i : -1)).filter((i) => i >= 0)); state.popupCols = t.popup; state.topicIdx = P.topics.indexOf(t); $("topic").title = t.description || ""; closePopup();
   if (t.basemap && P.basemaps[t.basemap] && bmSel.value !== t.basemap) { bmSel.value = t.basemap; bmSel.onchange(); }
-  setRasters(t.rasters || [], t.availableRasters);
+  setRasters(t.defaultRasters || t.rasters || [], t.availableRasters || (t.rasters || []).concat(t.defaultRasters || []));
   const want3d = t.view === "3d" && P.hasHeight;
   state.is3D = want3d; applyTerrain(); $("btn3d").classList.toggle("on", want3d);
-  map.easeTo({ pitch: want3d ? P.pitch : 0, bearing: want3d ? map.getBearing() : 0, duration: 600 });
-  if (a) setAttr(a); else render();
+  map.easeTo({ pitch: want3d ? pitch3d() : 0, bearing: want3d ? map.getBearing() : 0, duration: 600 });
+  if (t.fixedColor) setFixed(t.fixedColor); else if (a) setAttr(a); else render();
 }
 if (P.topics && P.topics.length) {
   $("topic-row").classList.remove("hidden");
@@ -473,11 +486,11 @@ $("exTerrain").oninput = (e) => {
   state.exag = +e.target.value; clearTimeout(exTimer);
   exTimer = setTimeout(() => { for (const k of Object.keys(ground)) { delete ground[k]; delete groundZ[k]; } applyTerrain(); render(); }, 250);
 };
-$("hillshadeCb").onchange = () => applyTerrain();
 $("opBld").oninput = (e) => { state.bOpacity = +e.target.value; render(); };
 setPlots(true);
 if (P.basemap === "dark") setDark(true);
 if (new URLSearchParams(window.location.search).has("presentation")) setPresentation(true);
+window.fancymaps = { state, map, ground, groundZ };  // handle for debugging in the browser console
 computeRanges(); legend(); render();
 if (P.topics && P.topics.length) setTopic(P.topics[0]);
 // the "i" attribution button starts collapsed (it opens on click)
