@@ -8,7 +8,7 @@ Quick start:
 
 from . import presets
 from .attributes import CategoricalAttribute, ContinuousAttribute, NormAttribute
-from .topics import Arrow, Topic
+from .topics import Arrow, Topic, pack_segments
 from .map import BASEMAPS, BuildingMap, map_buildings
 from .presets import auto_attributes
 from .rasters import RasterLayer
@@ -18,6 +18,7 @@ __version__ = "0.1.0"
 __all__ = [
     "Arrow",
     "Topic",
+    "pack_segments",
     "AOISelector",
     "BASEMAPS",
     "BuildingMap",

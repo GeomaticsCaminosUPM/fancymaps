@@ -16,7 +16,7 @@ pip install git+https://github.com/GeomaticsCaminosUPM/fancymaps
 uv add git+https://github.com/GeomaticsCaminosUPM/fancymaps
 ```
 
-The HTML loads MapLibre, deck.gl and basemap tiles from public CDNs, so viewing needs internet.
+The HTML loads MapLibre, deck.gl, elevation and basemap tiles (Esri, Google; never OpenStreetMap's own tiles) from public CDNs, so viewing needs internet.
 
 ## Quick start
 
@@ -32,6 +32,10 @@ fm.map_buildings(gdf, out_html="map.html")  # standalone file
 Known columns are styled automatically (see [Presets](#presets)); any other numeric or
 low-cardinality text column gets a generic attribute.
 
+## Naming conventions
+
+Presets recognise `height`, `n_floors`, `year`, `first_construction_year`, `last_modification_year`, `roof_material`, `roof_type`, `code_quality`, `structural_system`, `blockPosition` and the `{NORM}_{param}` norm columns; other columns work as generic attributes. Columns starting with `_` are hidden from the popup (used by `Arrow(segments=...)`). Basemap ids, `Topic` and `Arrow` arguments: [Naming conventions](https://geomaticscaminosupm.github.io/fancymaps/naming.html).
+
 ## API
 
 | Name | Purpose |
@@ -40,7 +44,9 @@ low-cardinality text column gets a generic attribute.
 | `BuildingMap` | Result: `.save(path)`, `.html`, inline display. |
 | `CategoricalAttribute(name, label, colors, order, labels, aliases)` | Discrete classes. |
 | `ContinuousAttribute(name, label, palette, vmin, vmax, unit, integer)` | Numeric on a palette. |
-| `NormAttribute(name, label, limit, worse_is_high, unit, criteria)` | Numeric vs a code limit, green to red. |
+| `NormAttribute(name, label, limit, worse_is_high, unit, criteria)` | Numeric vs a code limit, green to red; its chart is the cumulative share of buildings equal or better than each value. |
+| `Topic(name, color_by, attributes, view, rasters, arrows, popup, ...)` | Dropdown preset: attributes, 2D/3D, rasters, arrows and popup columns together. |
+| `Arrow(segments, col, style, width, dash, gray, ...)` | Arrows or dimension lines on every building, told apart by pattern, width and grey level (never colour). |
 | `RasterLayer(source, name, cmap, opacity, max_pixels, vmin, vmax, classes, rgb, hillshade, bounds)` | Downsampled GeoTIFF/array overlay with opacity slider. |
 | `auto_attributes(gdf)` | Attributes for the known columns present. |
 
@@ -65,7 +71,9 @@ and embedded as PNG, keeping typical maps at 1-5 MB.
 `fancymaps.presets` holds ready-made attributes: `HEIGHT`, `N_FLOORS`, `YEAR`,
 `FIRST_YEAR`, `LAST_YEAR`, `ROOF_MATERIAL` (`dark_shadow`, `metallic`, `light_concrete`,
 `asphalt`, `tile`, `concrete`; aliases `metalic`, `bright_concrete`), `ROOF_TYPE`,
-`ROOF_INCLINATION`, `CODE_QUALITY`, `STRUCTURAL_SYSTEM`, `RELATIVE_POSITION`, and
+`ROOF_INCLINATION`, `CODE_QUALITY`, `STRUCTURAL_SYSTEM`, `RELATIVE_POSITION`, the source columns
+`GEOMETRY_SOURCE`, `HEIGHT_SOURCE`, `N_FLOORS_SOURCE`, `HEIGHT_COLUMN` (fixed colours per source: `overture`, `osm`,
+`gba`, `microsoft`, `cadaster`, `vantor`, `photo`, `user_survey`, `height`; other names are grey), and
 `FOOTPRINT_NORMS` (the footprint_attributes shape/regularity indices with their code limits).
 
 ### Size and performance

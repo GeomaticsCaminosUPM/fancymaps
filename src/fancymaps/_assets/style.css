@@ -50,3 +50,4 @@ body.presentation #right{width:360px}
 #rlegends{display:none}body.presentation #rlegends{display:block}body.presentation #rlegends .sw,body.presentation #rlegends .scale{font-size:15px}
 .arrow-sw input{margin:0}.arrow-sw i{width:22px!important;flex:none}
 .arrow-sw{flex-direction:row!important;align-items:center;gap:7px}
+#terrain-box label.chk{flex-direction:row;align-items:center;gap:6px;color:var(--fg);font-size:12px}

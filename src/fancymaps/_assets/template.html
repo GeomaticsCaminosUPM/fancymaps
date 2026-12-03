@@ -19,6 +19,10 @@
     <label>Basemap opacity <input type="range" id="opBase" min="0" max="1" step="0.05" value="1"></label>
     <label>Buildings opacity <input type="range" id="opBld" min="0" max="1" step="0.05" value="0.9"></label>
   </div>
+  <div class="ctl hidden" id="terrain-box">
+    <label>Terrain exaggeration <input type="range" id="exTerrain" min="0" max="6" step="0.1" value="1.5"></label>
+    <label class="chk"><input type="checkbox" id="hillshadeCb" checked> Hillshade</label>
+  </div>
   <div id="legend"></div>
   <div id="rlegends"></div>
   <details id="layers-box"><summary>Raster layers</summary><div id="rasters"></div></details>

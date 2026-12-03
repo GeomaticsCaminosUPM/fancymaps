@@ -20,7 +20,7 @@ for (const ds of Object.values(P.datasets)) {
   ds.features.forEach((f, i) => { const p = f.properties; for (const n of names) { const v = ds.cols[n][i]; if (v !== null && v !== undefined) p[n] = v; } });
   delete ds.cols;
 }
-const state = { arrowOff: new Set(), arrows: [], topicIdx: 0, popupCols: null, bOpacity: 0.9, ds: Object.keys(P.datasets)[0], attr: null, is3D: !!P.hasHeight, sel: null, tour: false, ranges: {} };
+const state = { exag: 1.5, arrowOff: new Set(), arrows: [], topicIdx: 0, popupCols: null, bOpacity: 0.9, ds: Object.keys(P.datasets)[0], attr: null, is3D: !!P.hasHeight, sel: null, tour: false, ranges: {} };
 state.attr = P.attributes.find((a) => a.name === P.colorBy) || P.attributes[0];
 const feats = () => P.datasets[state.ds].features;
 
@@ -70,6 +70,7 @@ for (const [id, b] of Object.entries(P.basemaps)) {
   layers.push({ id: "bm-" + id, type: "raster", source: "bm-" + id, layout: { visibility: id === P.basemap ? "visible" : "none" } });
 }
 sources.dem = { type: "raster-dem", tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], tileSize: 256, maxzoom: 15, encoding: "terrarium", attribution: "Elevation: AWS Terrain Tiles" };
+if (P.terrain) layers.push({ id: "hillshade", type: "hillshade", source: "dem", layout: { visibility: "none" }, paint: { "hillshade-exaggeration": 0.5, "hillshade-shadow-color": "#3d3d3d", "hillshade-highlight-color": "#ffffff", "hillshade-accent-color": "#7a7a7a" } });
 P.rasters.forEach((r, i) => {
   sources["r" + i] = { type: "image", url: r.url, coordinates: r.coordinates };
   layers.push({ id: "r" + i, type: "raster", source: "r" + i, paint: { "raster-opacity": r.opacity, "raster-fade-duration": 0, "raster-resampling": "nearest" }, layout: { visibility: r.visible ? "visible" : "none" } });
@@ -124,42 +125,67 @@ function sampleGround() {
       const c = ring.reduce((a, p) => [a[0] + p[0] / ring.length, a[1] + p[1] / ring.length], [0, 0]);
       const z = map.queryTerrainElevation(c); return z === null || z === undefined ? 0 : z;
     });
-    if (zs.some((z) => z !== 0)) { ground[state.ds] = withZ(fc, zs); render(); }
+    if (zs.some((z) => z !== 0)) { ground[state.ds] = withZ(fc, zs); groundZ[state.ds] = zs; render(); }
   } catch (e) { console.warn("terrain sampling failed", e); }
 }
 function data() { return state.is3D && P.terrain && ground[state.ds] ? ground[state.ds] : P.datasets[state.ds]; }
-// Direction arrows: one set per Arrow spec (degrees clockwise from north, optional length column in metres).
+// ---- arrows: segments in decimetres east/north of the building centroid, or a bearing + length ----
+const centroidCache = new WeakMap(), groundZ = {};
+function centroidOf(f) {
+  let c = centroidCache.get(f);
+  if (!c) {
+    const ring = f.geometry.type === "Polygon" ? f.geometry.coordinates[0] : f.geometry.coordinates[0][0];
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const p of ring) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+    c = [(x0 + x1) / 2, (y0 + y1) / 2];  // centre of the bounding box: the reference of packed segments
+    centroidCache.set(f, c);
+  }
+  return c;
+}
+// Shaft p1 -> p2 plus its end marks: small arrow heads ("arrow") or perpendicular ticks ("dimension").
+function arrowParts(p1, p2, sp, kx, z) {
+  const dx = (p2[0] - p1[0]) * kx, dy = (p2[1] - p1[1]) * 111320, L = Math.hypot(dx, dy);
+  if (L < 0.05) return null;
+  const ux = dx / L, uy = dy / L, caps = [];
+  const off = (p, mx, my) => [p[0] + mx / kx, p[1] + my / 111320, z];
+  if (sp.style === "dimension") {
+    const th = Math.min(Math.max(0.1 * L, 0.5), 1.5);
+    for (const p of [p1, p2]) caps.push([off(p, -uy * th, ux * th), off(p, uy * th, -ux * th)]);
+  } else {
+    const hl = Math.min(0.28 * L, 3.0), hw = hl * 0.55;  // heads never larger than 3 m
+    const head = (tip, sx, sy) => [off(tip, -sx * hl - sy * hw, -sy * hl + sx * hw), [tip[0], tip[1], z], off(tip, -sx * hl + sy * hw, -sy * hl - sx * hw)];
+    caps.push(head(p2, ux, uy));
+    if (sp.bidir) caps.push(head(p1, -ux, -uy));
+  }
+  return { shaft: [[p1[0], p1[1], z], [p2[0], p2[1], z]], caps };
+}
 const arrowCache = {};
 function arrowSets() {
-  const out = [];
+  const out = [], fs = feats(), gz = state.is3D && ground[state.ds] ? groundZ[state.ds] : null;
   state.arrows.forEach((sp, si) => {
     if (state.arrowOff.has(si)) return;
-    const key = [state.ds, si, sp.col, sp.lengthCol, sp.length, sp.scale, sp.style, state.is3D, state.topicIdx].join("|");
+    const key = [state.ds, si, sp.segments, sp.col, sp.lengthCol, sp.length, sp.scale, sp.style, sp.bidir, state.is3D, state.topicIdx, gz ? state.exag : 0].join("|");
     if (!arrowCache[key]) {
-      const paths = [];
-      for (const f of feats()) {
-        const b = num(f.properties[sp.col]); if (b === null) continue;
-        let L = sp.lengthCol ? num(f.properties[sp.lengthCol]) : sp.length;
-        if (L === null) continue; L = Math.max(0.5, L * (sp.lengthCol ? sp.scale : 1));
-        const ring = f.geometry.type === "Polygon" ? f.geometry.coordinates[0] : f.geometry.coordinates[0][0];
-        const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cy = ring.reduce((s, p) => s + p[1], 0) / ring.length;
-        const kx = 111320 * Math.cos((cy * Math.PI) / 180), r = (b * Math.PI) / 180;
-        const at = (d, ang) => [cx + (d * Math.sin(ang)) / kx, cy + (d * Math.cos(ang)) / 111320];
-        const off = (p, d, ang) => [p[0] + (d * Math.sin(ang)) / kx, p[1] + (d * Math.cos(ang)) / 111320];
-        const hl = Math.min(0.25 * L, 2.5);  // small arrow heads, never larger than 2.5 m
-        const head = (tip, ang) => [off(off(tip, -hl, ang), hl * 0.6, ang + Math.PI / 2), tip, off(off(tip, -hl, ang), -hl * 0.6, ang + Math.PI / 2)];
-        const th = Math.min(Math.max(0.1 * L, 0.5), 1.5);  // perpendicular tick half-length
-        const tick = (p, ang) => [off(p, th, ang + Math.PI / 2), off(p, -th, ang + Math.PI / 2)];
-        const z = state.is3D ? (num(f.properties.height) ?? P.defaultHeight) * P.exaggeration + 1 : 0;
-        let path;
-        const dim = sp.style === "dimension";
-        if (sp.bidir) { const t1 = at(L / 2, r), t2 = at(-L / 2, r); path = dim ? [...tick(t2, r), t2, t1, ...tick(t1, r).reverse()] : [...head(t2, r + Math.PI), t2, t1, ...head(t1, r)]; }
-        else { const tip = at(L, r), t0 = [cx, cy]; path = dim ? [...tick(t0, r), t0, tip, ...tick(tip, r).reverse()] : [t0, tip, ...head(tip, r)]; }
-        paths.push({ path: path.map((p) => [p[0], p[1], z]) });
-      }
-      arrowCache[key] = paths;
+      const shaft = [], caps = [];
+      fs.forEach((f, i) => {
+        const [cx, cy] = centroidOf(f), kx = 111320 * Math.cos((cy * Math.PI) / 180);
+        const z = state.is3D ? (num(f.properties.height) ?? P.defaultHeight) * P.exaggeration + 1 + (gz ? gz[i] : 0) : 0;
+        const ll = (mx, my) => [cx + mx / kx, cy + my / 111320];
+        const add = (p1, p2) => { const r = arrowParts(p1, p2, sp, kx, z); if (r) { shaft.push(r.shaft); caps.push(...r.caps); } };
+        const seg = sp.segments ? f.properties[sp.segments] : null;
+        if (seg) {
+          for (let k = 0; k + 3 < seg.length; k += 4) add(ll(seg[k] / 10, seg[k + 1] / 10), ll(seg[k + 2] / 10, seg[k + 3] / 10));
+        } else if (sp.col) {
+          const b = num(f.properties[sp.col]); if (b === null) return;
+          let L = sp.lengthCol ? num(f.properties[sp.lengthCol]) : sp.length; if (L === null) return;
+          L = Math.max(0.5, L * (sp.lengthCol ? sp.scale : 1));
+          const r = (b * Math.PI) / 180, sx = Math.sin(r), sy = Math.cos(r);
+          if (sp.bidir) add(ll((-L / 2) * sx, (-L / 2) * sy), ll((L / 2) * sx, (L / 2) * sy)); else add([cx, cy], ll(L * sx, L * sy));
+        }
+      });
+      arrowCache[key] = { shaft, caps };
     }
-    out.push({ sp, data: arrowCache[key], key });
+    out.push({ sp, ...arrowCache[key], key });
   });
   return out;
 }
@@ -173,8 +199,15 @@ function render() {
     material: { ambient: 0.55, diffuse: 0.6, shininess: 20, specularColor: [60, 64, 70] },
     updateTriggers: { getFillColor: [state.attr.name, state.ds, state.bOpacity], getLineColor: [state.sel], getLineWidth: [state.sel], getElevation: [state.ds] },
     onClick: (info) => { if (info.object) showPopup(info.object); else closePopup(); },
-  }), ...aset.map((x) => new deck.PathLayer({ id: "arrows-" + x.key, data: x.data, getPath: (d) => d.path, getColor: [...hex(x.sp.color), 245],
-      getWidth: 2.2, widthUnits: "pixels", capRounded: true, jointRounded: true, pickable: false }))] });
+  }), ...aset.flatMap((x) => {
+    // arrows are never coloured: grey level (mirrored in dark mode), pattern and width tell the sets apart
+    const g = Math.round(255 * (dark ? 1 - x.sp.gray : x.sp.gray)), dashed = x.sp.dash && x.sp.dash.length === 2;
+    const base = { widthUnits: "pixels", getWidth: x.sp.width, getColor: [g, g, g, 245], capRounded: true, jointRounded: true, pickable: false, getPath: (d) => d };
+    return [
+      new deck.PathLayer({ ...base, id: "ash-" + x.key, data: x.shaft, ...(dashed ? { getDashArray: x.sp.dash, dashJustified: false, extensions: [new deck.PathStyleExtension({ dash: true })] } : {}) }),
+      new deck.PathLayer({ ...base, id: "acp-" + x.key, data: x.caps }),
+    ];
+  })] });
 }
 
 // ---- legend & chart ----
@@ -199,17 +232,48 @@ function legend() {
     el.innerHTML = head + `<div class="bar" style="background:linear-gradient(90deg,${a.worseIsHigh ? "#2ca02c,#e2c23f,#c0392b,#5c1a10" : "#5c1a10,#c0392b,#e2c23f,#2ca02c"})"></div><div class="scale"><span>${a.worseIsHigh ? "good" : "bad"}</span><span>limit ${l}${a.unit}</span><span>${a.worseIsHigh ? "bad" : "good"}</span></div><div class="crit">${a.criteria}</div>`;
   }
   arrowLegend();
+  if (a.kind !== "continuous") { normChart(a, r); return; }
   const bins = 16, lo = r.vals.length ? r.vals[0] : 0, hi = a.kind === "continuous" ? r.hi : r.vals.length ? r.vals[r.vals.length - 1] : 1, w = (hi - lo) / bins || 1, cnt = new Array(bins).fill(0);
   for (const v of r.vals) cnt[Math.max(0, Math.min(bins - 1, Math.floor((v - lo) / w)))]++;
   const fake = (v) => (a.kind === "continuous" ? palette(a.palette, r.hi > r.lo ? (v - r.lo) / (r.hi - r.lo) : 0.5) : normColor(a, v));
   chartBars(cnt.map((c, i) => [fmt(lo + (i + 0.5) * w, a), c, rgb(fake(lo + (i + 0.5) * w))]), true);
 }
+// Norm compliance chart (as in the Berlin conference map): the line is the % of buildings that are equal or
+// better than each value; the marker is the code limit, so its height is the share that complies.
+function normChart(a, r) {
+  const sgn = a.worseIsHigh ? 1 : -1, b = r.vals.map((v) => sgn * v).sort((x, y) => x - y), n = b.length;
+  if (!n) { $("chart").innerHTML = ""; return; }
+  const limitB = r.L, q = (p) => b[Math.min(n - 1, Math.floor(p * (n - 1)))];
+  const lo = b[0], hi = Math.max(b[n - 1] > limitB ? Math.max(limitB, q(0.98)) : limitB, lo + 1e-9);
+  const le = (x) => { let l = 0, h = n; while (l < h) { const m = (l + h) >> 1; if (b[m] <= x) l = m + 1; else h = m; } return l; };
+  const W = 280, H = 150, Lm = 36, Rm = 8, Tm = 18, Bm = 24, pw = W - Lm - Rm, ph = H - Tm - Bm, X = (t) => Lm + t * pw, Y = (p) => Tm + (1 - p) * ph;
+  const pts = []; for (let i = 0; i <= 48; i++) { const t = i / 48; pts.push([X(t), Y(le(lo + (hi - lo) * t) / n)]); }
+  const line = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const area = `${line} L${X(1)},${Y(0)} L${X(0)},${Y(0)} Z`;
+  const ok = le(limitB), pct = (100 * ok) / n, tl = Math.min(1, Math.max(0, (limitB - lo) / (hi - lo)));
+  const tx = "fill:var(--fg);font:10px system-ui,sans-serif", gr = "stroke:var(--line);stroke-width:1";
+  let grid = "", xt = "";
+  for (const p of [0, 0.25, 0.5, 0.75, 1]) grid += `<line x1="${Lm}" x2="${W - Rm}" y1="${Y(p)}" y2="${Y(p)}" style="${gr}"/><text x="${Lm - 4}" y="${Y(p) + 3}" text-anchor="end" style="${tx}">${Math.round(p * 100)}%</text>`;
+  for (let i = 0; i < 5; i++) { const t = i / 4; xt += `<text x="${X(t)}" y="${H - 8}" text-anchor="${i === 0 ? "start" : i === 4 ? "end" : "middle"}" style="${tx}">${+(sgn * (lo + (hi - lo) * t)).toFixed(2)}</text>`; }
+  // area under the line coloured like the buildings: green at the good end, yellow half way to the limit,
+  // red at the limit and dark red beyond it
+  const off = (v) => Math.max(0, Math.min(100, (100 * (v - lo)) / (hi - lo))), midB = lo + (limitB - lo) / 2;
+  const grad = `<linearGradient id="normGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#2ca02c"/><stop offset="${off(midB)}%" stop-color="#e2c23f"/>` +
+    `<stop offset="${off(limitB)}%" stop-color="#c0392b"/><stop offset="100%" stop-color="#5c1a10"/></linearGradient>`;
+  $("chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}"><defs>${grad}</defs>${grid}${xt}<path d="${area}" fill="url(#normGrad)" opacity=".6"/><path d="${line}" fill="none" stroke="var(--fg)" stroke-width="1.8"/>` +
+    `<line x1="${X(tl)}" x2="${X(tl)}" y1="${Tm - 4}" y2="${Y(0)}" stroke="var(--fg)" stroke-width="1.4" stroke-dasharray="4,3"/>` +
+    `<circle cx="${X(tl)}" cy="${Y(ok / n)}" r="3.5" fill="var(--fg)"/><text x="${X(tl)}" y="${Tm - 6}" text-anchor="${tl > 0.6 ? "end" : "start"}" style="${tx};font-weight:600">${pct.toFixed(0)}% comply (limit ${a.limit}${a.unit || ""})</text></svg>`;
+}
 function arrowLegend() {
   if (!state.arrows.length) return;
-  const el = $("legend");
+  const el = $("legend"), dark = document.body.classList.contains("dark");
+  const swatch = (a) => {
+    const g = Math.round(255 * (dark ? 1 - a.gray : a.gray)), d = a.dash && a.dash.length === 2 ? a.dash.map((v) => +(v * a.width).toFixed(1)).join(",") : "";
+    return `<svg width="38" height="12" style="flex:none"><line x1="1" y1="6" x2="37" y2="6" stroke="rgb(${g},${g},${g})" stroke-width="${a.width}" ${d ? `stroke-dasharray="${d}"` : ""}/></svg>`;
+  };
+  const note = state.arrows.map((a) => a.note).find((n) => n);
   el.insertAdjacentHTML("beforeend", "<div class='crit' style='margin-top:8px'>Arrows</div>" + state.arrows.map((a, i) =>
-    `<label class="sw arrow-sw" style="cursor:pointer;color:var(--fg)"><input type="checkbox" data-i="${i}" ${state.arrowOff.has(i) ? "" : "checked"}>` +
-    `<i style="background:${a.color};height:3px;border:0;margin:0"></i>${a.label}</label>`).join(""));
+    `<label class="sw arrow-sw" style="cursor:pointer;color:var(--fg)"><input type="checkbox" data-i="${i}" ${state.arrowOff.has(i) ? "" : "checked"}>${swatch(a)}${a.label}</label>`).join("") + (note ? `<div class="crit">${note}</div>` : ""));
   el.querySelectorAll(".arrow-sw input").forEach((cb) => (cb.onchange = () => {
     cb.checked ? state.arrowOff.delete(+cb.dataset.i) : state.arrowOff.add(+cb.dataset.i); render();
   }));
@@ -258,7 +322,7 @@ function showPopup(f) {
   const row = (c) => `<tr><td>${pretty(c)}</td><td>${fmt(f.properties[c], attrs[c])}</td></tr>`;
   const topicCols = state.popupCols || P.popupCols || ["id", "height", ...P.attributes.map((a) => a.name)];
   const main = [...new Set(["id", ...topicCols])].filter((c) => c in f.properties);
-  const rest = Object.keys(f.properties).filter((c) => !main.includes(c));
+  const rest = Object.keys(f.properties).filter((c) => !main.includes(c) && !c.startsWith("_"));
   $("popup-body").innerHTML = `<table>${main.map(row).join("")}</table>` + (rest.length
     ? `<details><summary>All columns (${rest.length} more)</summary><table>${rest.map(row).join("")}</table></details>` : "");
   $("popup").classList.remove("hidden");
@@ -329,9 +393,11 @@ function fit() { map.fitBounds(P.bounds, { padding: 60, pitch: state.is3D ? P.pi
 function applyTerrain() {
   if (!P.terrain) return;
   try {
-    if (state.is3D) { map.setTerrain({ source: "dem", exaggeration: 1 }); map.once("idle", sampleGround); }
+    if (state.is3D) { map.setTerrain({ source: "dem", exaggeration: state.exag }); map.once("idle", sampleGround); }
     else map.setTerrain(null);
+    whenReady(() => map.setLayoutProperty("hillshade", "visibility", state.is3D && $("hillshadeCb").checked ? "visible" : "none"));
   } catch (e) { console.warn("terrain unavailable", e); }
+  $("terrain-box").classList.toggle("hidden", !(P.terrain && state.is3D));
 }
 function setThreeD(on) {
   if (!P.hasHeight) return;
@@ -370,7 +436,7 @@ function setRasters(names, avail) {
 function setTopic(t) {
   fillAttrs(t.attributes);
   const a = P.attributes.find((x) => x.name === t.colorBy && (!t.attributes || t.attributes.includes(x.name))) || P.attributes.find((x) => !t.attributes || t.attributes.includes(x.name));
-  state.arrows = t.arrows || []; state.arrowOff = new Set(); state.popupCols = t.popup; state.topicIdx = P.topics.indexOf(t); $("topic").title = t.description || ""; closePopup();
+  state.arrows = t.arrows || []; state.arrowOff = new Set(state.arrows.map((a, i) => (a.visible === false ? i : -1)).filter((i) => i >= 0)); state.popupCols = t.popup; state.topicIdx = P.topics.indexOf(t); $("topic").title = t.description || ""; closePopup();
   if (t.basemap && P.basemaps[t.basemap] && bmSel.value !== t.basemap) { bmSel.value = t.basemap; bmSel.onchange(); }
   setRasters(t.rasters || [], t.availableRasters);
   const want3d = t.view === "3d" && P.hasHeight;
@@ -401,11 +467,25 @@ $("closePlots").onclick = () => setPlots(false);
 $("btn3d").classList.toggle("on", state.is3D);
 if (!P.hasHeight) { $("btn3d").disabled = true; $("btn3d").style.opacity = 0.4; $("btn3d").title = "3D mode disabled: the buildings have no heights"; }
 $("opBase").oninput = (e) => Object.keys(P.basemaps).forEach((k) => map.setPaintProperty("bm-" + k, "raster-opacity", +e.target.value));
+state.exag = P.terrainExaggeration ?? 1.5; $("exTerrain").value = state.exag;
+let exTimer = null;
+$("exTerrain").oninput = (e) => {
+  state.exag = +e.target.value; clearTimeout(exTimer);
+  exTimer = setTimeout(() => { for (const k of Object.keys(ground)) { delete ground[k]; delete groundZ[k]; } applyTerrain(); render(); }, 250);
+};
+$("hillshadeCb").onchange = () => applyTerrain();
 $("opBld").oninput = (e) => { state.bOpacity = +e.target.value; render(); };
 setPlots(true);
 if (P.basemap === "dark") setDark(true);
 if (new URLSearchParams(window.location.search).has("presentation")) setPresentation(true);
 computeRanges(); legend(); render();
 if (P.topics && P.topics.length) setTopic(P.topics[0]);
-map.on("load", () => { applyTerrain(); if (P.tour) setTour(true); });
+// the "i" attribution button starts collapsed (it opens on click)
+function collapseAttribution() {
+  const a = document.querySelector(".maplibregl-ctrl-attrib");
+  if (a) { a.classList.remove("maplibregl-compact-show"); a.removeAttribute("open"); }
+}
+map.on("load", () => { applyTerrain(); collapseAttribution(); if (P.tour) setTour(true); });
+map.once("idle", collapseAttribution);
+setTimeout(collapseAttribution, 800);
 })();

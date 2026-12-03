@@ -48,7 +48,8 @@ Presets
 (``dark_shadow``, ``metallic``, ``light_concrete``, ``asphalt``, ``tile``,
 ``concrete``; aliases ``metalic``, ``bright_concrete``), ``ROOF_TYPE``,
 ``ROOF_INCLINATION``, ``CODE_QUALITY``, ``STRUCTURAL_SYSTEM``,
-``RELATIVE_POSITION`` and ``FOOTPRINT_NORMS`` (the footprint_attributes
+``RELATIVE_POSITION``, the source columns ``GEOMETRY_SOURCE``, ``HEIGHT_SOURCE``,
+``N_FLOORS_SOURCE``, ``HEIGHT_COLUMN`` (one fixed colour per source; other names are grey) and ``FOOTPRINT_NORMS`` (the footprint_attributes
 shape/regularity indices with their code limits).
 
 Rasters
@@ -69,6 +70,55 @@ overlay with an opacity slider, keeping typical maps at 1-5 MB.
            fm.RasterLayer("clusters.tif", "Clusters", classes={0: "#8744ad", 1: "#4299e1"}),
        ],
    )
+
+Topics
+------
+
+A **topic** is a named preset in the "Topic" dropdown that switches everything at once: the attributes
+offered in "Color by", the 2D or 3D view, the rasters shown and listed, the arrows and the popup.
+
+.. code-block:: python
+
+   fm.Topic("Building sizes", color_by="size_L1", view="2d", popup=["size_L1", "size_L2"],
+            arrows=[fm.Arrow(segments="_arr_L1", label="L1", bidirectional=True)])
+
+3D is disabled when no building has a height. A click on a building shows the topic's ``popup``
+columns; every other column sits behind an "All columns" expander (columns whose name starts with
+``_`` are never listed).
+
+Arrows
+------
+
+``fm.Arrow`` draws arrows or dimension lines on every building. They are **never coloured**: sets are told
+apart by line **pattern** (``dash``), **thickness** (``width``) and **grey level** (``gray``, mirrored in dark
+mode), so the maps work in black and white and for colour-blind readers. Each set has a legend checkbox.
+
+- ``style="arrow"``: a small arrow head (``bidirectional=True`` for both ends), e.g. building sides and forces.
+- ``style="dimension"``: a line ending in short perpendicular ticks, like a drawing's dimension line.
+- ``segments``: column with the segments of each building, as integer **decimetres east and north of the
+  centre of its bounding box** (``fm.pack_segments``). Every segment becomes one arrow, so a building can
+  carry several, and they sit exactly where they were measured. Alternatively ``col`` (a bearing in degrees)
+  with ``length_col`` or ``length_m`` draws one arrow from the centre.
+
+Norm compliance chart
+---------------------
+
+For a ``NormAttribute`` the chart in the plots panel is the share of buildings that are **equal or better**
+than each value (a cumulative line), with the area under it green, yellow and red like the buildings and a
+marker at the code limit, labelled with the share that complies. A histogram would be dominated by the one
+bar of buildings that comply.
+
+3D, terrain and basemaps
+------------------------
+
+In 3D mode the buildings are extruded and the terrain is shown in relief (open elevation tiles). A slider sets
+the **terrain exaggeration** (``terrain_exaggeration``, default 1.5; flat cities need more) and a checkbox
+turns the hillshade on or off. Buildings sit on the terrain.
+
+Basemaps: ``light``, ``dark`` (Esri canvases), ``esri_street``, ``esri_topo``, ``satellite``,
+``esri_clarity``, ``sentinel2``, ``google_hybrid`` and ``google_satellite``. OpenStreetMap's own raster
+tiles are not offered. The attribution "i" button starts collapsed. Sliders set the opacity of the
+basemap, the buildings and each raster.
 
 Size and performance
 --------------------

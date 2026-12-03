@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Presets: `geometry_source`, `height_source`, `n_floors_source`, `height_column` and `n_floors_column` are known categorical attributes with one fixed colourblind-safe colour per source (`overture`, `osm`, `gba`, `microsoft`, `cadaster`, `vantor`, `photo`, `user_survey`, `height`). They replace the former `source` column of the other packages (breaking there; `height_source` now holds the source name).
+
+- Presets: the WSF and GHSL year columns are `first_construction_wsf` / `first_construction_ghsl` (what `building_year` writes); the GNDT-II, CSCR-2010 and ASCE 7 parallelity limits are the best-grade boundaries of `footprint_attributes`, so maps and compliance columns agree.
+
+- New documentation page *Naming conventions* (`docs/naming.rst`): recognised columns, norm limits, hidden `_` columns, basemap ids, Topic and Arrow arguments.
+
+- Example notebook: the first code cell after the install defines `OUTPUT = Path("output")` and every file the notebook writes (the example maps) goes below it, so a new project only needs that one name changed. No hard-coded output paths or city names in file names.
 - `examples/example.ipynb` rewritten as a step-by-step tour (AOI selector, attributes, rasters, topics, arrows, basemaps, presentation mode, widgets, HTML size tips) with short numbered sections and matplotlib figures.
 - `fm.Arrow` (several arrow sets per topic, optional length column in metres), `Topic.popup` (thematic popup
   columns plus an "All columns" expander), `map_buildings(all_columns=True)`, `RasterLayer.class_labels`; the page

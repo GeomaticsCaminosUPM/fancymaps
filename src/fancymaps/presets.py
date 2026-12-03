@@ -31,10 +31,10 @@ FIRST_YEAR = ContinuousAttribute(
     "first_construction_year", "First construction year", YEAR_RAMP, vmin=1975, vmax=2015, integer=True
 )
 WSF_YEAR = ContinuousAttribute(
-    "year_first_construction_wsf", "Year (WSF Evolution)", YEAR_RAMP, vmin=1985, vmax=2015, integer=True
+    "first_construction_wsf", "Year (WSF Evolution)", YEAR_RAMP, vmin=1985, vmax=2015, integer=True
 )
 GHSL_YEAR = ContinuousAttribute(
-    "year_first_construction_ghsl", "Year (GHS-BUILT-S)", YEAR_RAMP, vmin=1975, vmax=2015, integer=True
+    "first_construction_ghsl", "Year (GHS-BUILT-S)", YEAR_RAMP, vmin=1975, vmax=2015, integer=True
 )
 LAST_YEAR = ContinuousAttribute(
     "last_modification_year", "Last modification year", YEAR_RAMP, integer=True
@@ -70,19 +70,53 @@ BLOCK_POSITION = CategoricalAttribute(
             "confined": "#8744ad", "torque": "#e57a44"},
 )  # fmt: skip
 
-# (column, label, limit, worse_is_high, unit, criteria, family) -- footprint_attributes limits.
+#: One fixed colourblind-safe colour per source (Okabe-Ito based), shared by every source column.
+SOURCE_COLORS = {
+    "overture": "#0072B2", "osm": "#009E73", "gba": "#E69F00", "microsoft": "#CC79A7",
+    "cadaster": "#56B4E9", "vantor": "#F0E442", "photo": "#7B3294", "user_survey": "#D55E00",
+    "height": "#9e9d94",  # n_floors_source / n_floors_column = "height": derived from the height, not counted
+}  # fmt: skip
+_SRC_LABELS = {"user_survey": "User survey", "osm": "OSM", "gba": "GBA"}
+GEOMETRY_SOURCE = CategoricalAttribute(
+    "geometry_source", "Geometry source",
+    colors={k: v for k, v in SOURCE_COLORS.items() if k != "height" and k != "photo"}, labels=_SRC_LABELS,
+)
+HEIGHT_SOURCE = CategoricalAttribute(
+    "height_source", "Height source",
+    colors={k: v for k, v in SOURCE_COLORS.items() if k != "height"}, labels=_SRC_LABELS,
+)
+N_FLOORS_SOURCE = CategoricalAttribute("n_floors_source", "Floors source", colors=dict(SOURCE_COLORS), labels=_SRC_LABELS)
+
+
+def _column_colors(kind: str) -> dict[str, str]:
+    prefix = {"photo": "photo", "cadaster": "cadaster", "vantor": "vantor", "survey": "user_survey",
+              "overture": "overture", "osm": "osm", "gba": "gba", "microsoft": "microsoft"}
+    return {f"{p}_{kind}": SOURCE_COLORS[s] for p, s in prefix.items()}
+
+
+#: Winning column (e.g. ``overture_n_floors``), coloured like its source.
+HEIGHT_COLUMN = CategoricalAttribute(
+    "height_column", "Height column",
+    colors={**_column_colors("height"), **{k: v for k, v in _column_colors("n_floors").items()}},
+)
+N_FLOORS_COLUMN = CategoricalAttribute(
+    "n_floors_column", "Floors column", colors={**_column_colors("n_floors"), "height": SOURCE_COLORS["height"]}
+)
+
+# (column, label, limit, worse_is_high, unit, criteria, family) -- the best-grade ("regular" / grade A) boundary of
+# the footprint_attributes compliance limits (footprint_attributes.config), so maps and compliance columns agree.
 _NORMS = [
     ("EC8_eccentricityRatio", "EC8 eccentricity ratio", 0.30, True, "", "EC8: eccentricity <= 0.30", "EC8"),
     ("EC8_radiusRatio", "EC8 radius ratio", 1.0, False, "", "EC8: radius ratio r_t / l_s >= 1.00", "EC8"),
     ("EC8_compactness", "EC8 compactness", 0.95, False, "", "EC8: compactness >= 0.95", "EC8"),
     ("ASCE7_setbackRatio", "ASCE 7 setback ratio", 0.2, True, "", "ASCE 7: setback ratio <= 0.20", "ASCE7"),
     ("ASCE7_holeRatio", "ASCE 7 hole ratio", 0.25, True, "", "ASCE 7: hole ratio <= 0.25", "ASCE7"),
-    ("ASCE7_parallelityAngle", "ASCE 7 parallelity angle", 10, True, "°", "ASCE 7: angle <= 10°", "ASCE7"),
-    ("GNDTII_beta1_mainShapeSlenderness", "GNDT-II β1", 0.4, False, "", "GNDT-II β1 >= 0.4", "GNDTII"),
-    ("GNDTII_beta2_setbackRatio", "GNDT-II β2", 0.3, True, "", "GNDT-II β2 <= 0.3", "GNDTII"),
-    ("GNDTII_beta4_eccentricityRatio", "GNDT-II β4", 0.4, True, "", "GNDT-II β4 <= 0.4", "GNDTII"),
-    ("GNDTII_beta6_setbackSlenderness", "GNDT-II β6", 0.25, False, "", "GNDT-II β6 >= 0.25", "GNDTII"),
-    ("CSCR2010_eccentricityRatio", "CSCR-2010 eccentricity ratio", 0.25, True, "", "CSCR-2010: <= 0.25", "CSCR2010"),
+    ("ASCE7_parallelityAngle", "ASCE 7 parallelity angle", 5, True, "°", "ASCE 7: angle <= 5°", "ASCE7"),
+    ("GNDTII_beta1_mainShapeSlenderness", "GNDT-II β1", 0.8, False, "", "GNDT-II β1 >= 0.8 (grade A)", "GNDTII"),
+    ("GNDTII_beta2_setbackRatio", "GNDT-II β2", 0.1, True, "", "GNDT-II β2 <= 0.1 (grade A)", "GNDTII"),
+    ("GNDTII_beta4_eccentricityRatio", "GNDT-II β4", 0.2, True, "", "GNDT-II β4 <= 0.2 (grade A)", "GNDTII"),
+    ("GNDTII_beta6_setbackSlenderness", "GNDT-II β6", 0.5, False, "", "GNDT-II β6 >= 0.5 (grade A)", "GNDTII"),
+    ("CSCR2010_eccentricityRatio", "CSCR-2010 eccentricity ratio", 0.05, True, "", "CSCR-2010: eccentricity <= 0.05", "CSCR2010"),
     ("NTC23_setbackRatio", "NTC-23 setback ratio", 0.4, True, "", "NTC-23: setback ratio <= 0.40", "NTC23"),
     ("NTC23_holeRatio", "NTC-23 hole ratio", 0.4, True, "", "NTC-23: hole ratio <= 0.40", "NTC23"),
     ("slenderness_bbox", "Slenderness (bbox)", 4.0, True, "", "Slenderness (bbox) <= 4.0", "slenderness"),
@@ -93,7 +127,8 @@ FOOTPRINT_NORMS = [NormAttribute(c, lb, li, w, u, cr, f) for c, lb, li, w, u, cr
 #: Known columns in the order they appear in the "Color by" dropdown.
 KNOWN: list[Attribute] = [
     HEIGHT, N_FLOORS, ROOF_MATERIAL, ROOF_TYPE, ROOF_INCLINATION, YEAR, FIRST_YEAR, WSF_YEAR, GHSL_YEAR,
-    LAST_YEAR, DECADE, CODE_QUALITY, STRUCTURAL_SYSTEM, RELATIVE_POSITION, BLOCK_POSITION, *FOOTPRINT_NORMS,
+    LAST_YEAR, DECADE, CODE_QUALITY, STRUCTURAL_SYSTEM, RELATIVE_POSITION, BLOCK_POSITION,
+    GEOMETRY_SOURCE, HEIGHT_SOURCE, HEIGHT_COLUMN, N_FLOORS_SOURCE, N_FLOORS_COLUMN, *FOOTPRINT_NORMS,
 ]  # fmt: skip
 
 _SKIP = {"geometry", "id", "fid", "index", "osm_id", "osmid"}

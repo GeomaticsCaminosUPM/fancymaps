@@ -24,8 +24,12 @@ USER_AGENT = "fancymaps-notebook-widgets"
 CURRENT_COLOR = "#D55E00"   # vermillion: selected, editable AOI (solid, filled)
 ORIGINAL_COLOR = "#0072B2"  # blue: AOI as originally loaded (dashed, no fill)
 BASEMAPS = {
-    "OpenStreetMap": ("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-                      "&copy; OpenStreetMap contributors", 19),
+    "Esri street map": ("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+                        "Tiles &copy; Esri", 19),
+    "Esri topographic": ("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
+                         "Tiles &copy; Esri", 19),
+    "Esri light gray": ("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+                        "Tiles &copy; Esri", 16),
     "Esri satellite": ("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
                        "Tiles &copy; Esri", 19),
     "Esri Clarity (sharper satellite)": (
@@ -36,8 +40,6 @@ BASEMAPS = {
         "Sentinel-2 cloudless by EOX", 15),
     "Google hybrid": ("https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", "&copy; Google", 20),
     "Google satellite": ("https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}", "&copy; Google", 20),
-    "Light (CARTO)": ("https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
-                      "&copy; OpenStreetMap &copy; CARTO", 20),
 }
 PALETTE = ["#e41a1c", "#377eb8", "#4daf4a", "#984ea3", "#ff7f00", "#ffd92f", "#a65628", "#f781bf"]
 
@@ -145,6 +147,12 @@ def _display(w):
     display(w)
 
 
+def _base_layer(L, name):
+    """Tile layer of ``BASEMAPS[name]`` (never ipyleaflet's default OpenStreetMap)."""
+    url, attr, maxz = BASEMAPS[name]
+    return L.TileLayer(url=url, attribution=attr, max_zoom=24, max_native_zoom=maxz, name=name, base=True)
+
+
 def _basemap_dropdown(map_, L, W, default="Esri satellite"):
     """Add a basemap switcher (satellite types included) to an ipyleaflet map; return the dropdown."""
     def swap(name):
@@ -174,10 +182,11 @@ class AOISelector:
         self._aoi: gpd.GeoDataFrame | None = None
         self._candidate: BaseGeometry | None = None
         self._W, self._L = W, L
-        self.map = L.Map(center=(20, 0), zoom=1, max_zoom=24, scroll_wheel_zoom=True, layout=W.Layout(height="450px"))
+        self.map = L.Map(center=(20, 0), zoom=1, max_zoom=24, scroll_wheel_zoom=True, layout=W.Layout(height="450px"),
+                         basemap=_base_layer(L, "Esri street map"))
         self._ref_layer = None
         self._base = None
-        self.basemap = W.Dropdown(options=list(BASEMAPS), value="OpenStreetMap", description="Basemap",
+        self.basemap = W.Dropdown(options=list(BASEMAPS), value="Esri street map", description="Basemap",
                                   layout=W.Layout(width="260px"))
         self.basemap.observe(lambda c: self._set_basemap(c["new"]), "value")
         self.legend = W.HTML(
@@ -195,7 +204,7 @@ class AOISelector:
                                   edit=True, remove=True)
         self.draw.on_draw(self._on_draw)
         self.map.add(self.draw)
-        self._set_basemap("OpenStreetMap")
+        self._set_basemap("Esri street map")
         self.msg = W.HTML()
         # one panel with every way of choosing the AOI
         self.path_txt = W.Text(placeholder="path to .gpkg/.geojson/.shp/.zip", description="Path",
@@ -553,7 +562,7 @@ class ClassMatcher:
             ids = sorted(int(i) for i in np.unique(arr[np.isfinite(arr)]))
         self.ids = ids
         self.colors = {i: PALETTE[n % len(PALETTE)] for n, i in enumerate(ids)}
-        self.map = L.Map(center=(0, 0), zoom=2, max_zoom=24, scroll_wheel_zoom=True,
+        self.map = L.Map(center=(0, 0), zoom=2, max_zoom=24, scroll_wheel_zoom=True, basemap=_base_layer(L, "Esri satellite"),
                          layout=W.Layout(height="450px"))
         self._draw_clusters(L, gdf, raster)
         self.dropdowns = {i: W.Dropdown(options=[""] + self.labels, value="",

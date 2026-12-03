@@ -42,6 +42,7 @@ numeric or low-cardinality text column gets a generic attribute.
 
    installation
    concepts
+   naming
    api/index
    examples
    license

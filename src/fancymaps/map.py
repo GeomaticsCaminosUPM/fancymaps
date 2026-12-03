@@ -23,8 +23,8 @@ _ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/{}/MapServer/tile/
 BASEMAPS = {
     "dark": ("Dark gray", _ESRI.format("Canvas/World_Dark_Gray_Base"), "Esri, HERE, Garmin", 16),
     "light": ("Light gray", _ESRI.format("Canvas/World_Light_Gray_Base"), "Esri, HERE, Garmin", 16),
-    "osm": ("OpenStreetMap", "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-            "© OpenStreetMap contributors", 19),
+    "esri_street": ("Esri street map", _ESRI.format("World_Street_Map"), "Esri, HERE, Garmin", 19),
+    "esri_topo": ("Esri topographic", _ESRI.format("World_Topo_Map"), "Esri, HERE, Garmin", 19),
     "google_hybrid": ("Google hybrid", "https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", "© Google", 20),
     "google_satellite": ("Google satellite", "https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}", "© Google", 20),
     "esri_clarity": ("Esri Clarity (sharper satellite)",
@@ -36,7 +36,7 @@ BASEMAPS = {
     "satellite": ("Esri satellite", _ESRI.format("World_Imagery"),
                   "Esri, Maxar, Earthstar Geographics", 19),
 }  # fmt: skip
-_ALIASES = {"carto-dark": "dark", "carto-light": "light"}
+_ALIASES = {"carto-dark": "dark", "carto-light": "light", "osm": "esri_street"}  # OSM raster tiles are not offered
 
 
 class BuildingMap:
@@ -113,6 +113,7 @@ def map_buildings(
     notebook_height: int = 650,
     generic: bool = True,
     terrain: bool = True,
+    terrain_exaggeration: float = 1.5,
     topics: Sequence[Topic] | None = None,
     all_columns: bool = False,
 ) -> BuildingMap:
@@ -126,7 +127,7 @@ def map_buildings(
         attributes: Attribute specs (see :mod:`fancymaps.presets`). Default:
             :func:`~fancymaps.presets.auto_attributes` on the data.
         rasters: Raster overlays drawn under the buildings.
-        basemap: One of ``"light"``, ``"dark"``, ``"osm"``, ``"satellite"``, ``"google_hybrid"``,
+        basemap: One of ``"light"``, ``"dark"``, ``"esri_street"``, ``"esri_topo"``, ``"satellite"``, ``"google_hybrid"``,
             ``"google_satellite"``.
         title: Title shown in the panel.
         out_html: If given, also save the HTML here.
@@ -142,6 +143,7 @@ def map_buildings(
         topics: :class:`~fancymaps.topics.Topic` presets shown in a "Topic" dropdown; each
             switches attributes, 2D/3D view, rasters and direction arrows at once.
         all_columns: Embed every column (shown in the popup's "All columns" expander).
+        terrain_exaggeration: Initial vertical exaggeration of the terrain (a slider in the page changes it).
         terrain: In 3D mode, also show terrain relief (open AWS elevation tiles) and place the
             buildings on it. 3D mode is disabled when no building has a height.
 
@@ -165,7 +167,7 @@ def map_buildings(
         attributes = list(merged.values())
     attributes = [a for a in attributes if any(a.name in g.columns for g in datasets.values())]
     attr_cols = [a.name for a in attributes]
-    cols = list(dict.fromkeys(attr_cols + list(popup_cols or []) + [a.col for t in (topics or []) for a in t.arrow_list()]
+    cols = list(dict.fromkeys(attr_cols + list(popup_cols or []) + [c for t in (topics or []) for a in t.arrow_list() for c in (a.col, a.segments) if c]
                          + [a.length_col for t in (topics or []) for a in t.arrow_list() if a.length_col]
                          + [c for t in (topics or []) for c in (t.popup or [])]))
     if not attributes:
@@ -195,7 +197,7 @@ def map_buildings(
             k: {"label": v[0], "tiles": v[1], "attribution": v[2], "maxzoom": v[3]} for k, v in BASEMAPS.items()
         }, "basemap": basemap, "bounds": [[float(w), float(s)], [float(e), float(n)]],
         "exaggeration": height_exaggeration, "defaultHeight": default_height,
-        "tour": tour, "pitch": pitch, "terrain": terrain,
+        "tour": tour, "pitch": pitch, "terrain": terrain, "terrainExaggeration": terrain_exaggeration,
         "topics": [t.to_js() for t in (topics or [])],
         "hasHeight": bool(height_col) and any(
             height_col in g.columns and g[height_col].notna().any() for g in datasets.values()),

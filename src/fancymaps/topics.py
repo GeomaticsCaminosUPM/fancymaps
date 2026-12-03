@@ -5,41 +5,76 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Sequence
 
-#: Colourblind-safe (Okabe-Ito) colours for arrow sets.
-ARROW_COLORS = ["#D55E00", "#0072B2", "#009E73", "#CC79A7", "#E69F00", "#56B4E9"]
-
 
 @dataclass
 class Arrow:
-    """Arrows drawn on every building.
+    """Arrows or dimension lines drawn on every building.
+
+    Arrows are never coloured: sets are told apart by line pattern, thickness and grey level, so
+    maps stay readable in black and white and for colour-blind readers.
+
+    Two ways to place them:
+
+    - ``segments``: name of a column holding, per building, a flat list ``[x1, y1, x2, y2, ...]`` of
+      segments in **decimetres east and north of the centre of the building's bounding box** (integers). Use
+      :func:`pack_segments` to build it. Every segment becomes one arrow or dimension line, so one
+      building can carry several (one per contact wall, for instance).
+    - ``col`` (+ ``length_col`` / ``length_m``): a direction in degrees clockwise from north drawn at the
+      centroid.
 
     Args:
-        col: Column with the direction in degrees clockwise from north.
-        length_col: Column with the arrow length in metres (default: fixed ``length_m``).
-        length_m: Fixed length in metres when ``length_col`` is None.
-        scale: Multiplier applied to ``length_col`` values (e.g. metres per unit of force).
-        color: CSS colour; also used in the legend.
+        segments: Column with the packed segments (preferred; names starting with ``_`` stay out of the
+            popup).
+        col: Column with a direction in degrees clockwise from north (centroid arrows).
+        length_col: With ``col``: column with the arrow length in metres (default: ``length_m``).
+        length_m: With ``col``: fixed length in metres.
+        scale: With ``col``: multiplier for ``length_col`` values.
         label: Legend text.
-        bidirectional: Draw an axis (a mark at both ends) instead of a single mark at the tip.
-        style: ``"arrow"`` (small arrow head) or ``"dimension"`` (a line ending in short
-            perpendicular ticks, like a dimension line in a drawing).
-        from_edge: Start at the building centroid (default) and point along ``col``.
+        bidirectional: Marks at both ends (heads or ticks) instead of only at the tip.
+        style: ``"arrow"`` (small arrow head) or ``"dimension"`` (line ending in short perpendicular
+            ticks, like a dimension line in a drawing).
+        width: Line width in pixels (thickness distinguishes sets).
+        dash: ``(dash, gap)`` pattern in multiples of the width, or None for a solid line.
+        gray: Grey level, 0 = black (default) to 1 = white; mirrored in dark mode.
+        note: Small text shown under the "Arrows" legend heading (e.g. the arrow scale).
+        visible: Initial state of the legend checkbox.
+        segments: Column with the packed segments (see above).
     """
 
-    col: str
+    col: str | None = None
     length_col: str | None = None
     length_m: float = 14.0
     scale: float = 1.0
-    color: str = "#000000"
     label: str = ""
     bidirectional: bool = False
     style: str = "arrow"
+    width: float = 2.2
+    dash: tuple[float, float] | None = None
+    gray: float = 0.0
+    note: str = ""
+    segments: str | None = None
+    visible: bool = True
 
     def to_js(self) -> dict:
         """JSON-able dict for the page."""
-        return {"col": self.col, "lengthCol": self.length_col, "length": self.length_m,
-                "scale": self.scale, "color": self.color, "label": self.label or self.col,
-                "bidir": self.bidirectional, "style": self.style}
+        return {"segments": self.segments, "col": self.col, "lengthCol": self.length_col,
+                "length": self.length_m, "scale": self.scale, "label": self.label or self.segments or self.col,
+                "bidir": self.bidirectional, "style": self.style, "width": self.width,
+                "dash": list(self.dash) if self.dash else None, "gray": self.gray, "note": self.note,
+                "visible": self.visible}
+
+
+def pack_segments(x1, y1, x2, y2, centre_x, centre_y):
+    """Pack one segment (metres, any projected frame) as integers in decimetres relative to a centre.
+
+    Args:
+        x1, y1, x2, y2: Segment end points in metres, east/north.
+        centre_x, centre_y: Centre of the building's bounding box in the same frame.
+
+    Returns:
+        ``[dx1, dy1, dx2, dy2]`` rounded to integer decimetres, ready to be concatenated per building.
+    """
+    return [int(round((v - c) * 10)) for v, c in ((x1, centre_x), (y1, centre_y), (x2, centre_x), (y2, centre_y))]
 
 
 @dataclass
@@ -78,7 +113,7 @@ class Topic:
         if self.arrows is None:
             return []
         if isinstance(self.arrows, str):
-            return [Arrow(self.arrows, color=ARROW_COLORS[0], label=self.arrows)]
+            return [Arrow(col=self.arrows, label=self.arrows)]
         return list(self.arrows)
 
     def to_js(self) -> dict:
