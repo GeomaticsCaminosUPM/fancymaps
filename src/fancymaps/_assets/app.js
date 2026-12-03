@@ -75,7 +75,7 @@ P.rasters.forEach((r, i) => {
   sources["r" + i] = { type: "image", url: r.url, coordinates: r.coordinates };
   layers.push({ id: "r" + i, type: "raster", source: "r" + i, paint: { "raster-opacity": r.opacity, "raster-fade-duration": 0, "raster-resampling": "nearest" }, layout: { visibility: r.visible ? "visible" : "none" } });
 });
-const map = new maplibregl.Map({ container: "map", style: { version: 8, sources, layers }, bounds: P.bounds, fitBoundsOptions: { padding: 60 }, pitch: P.hasHeight ? P.pitch : 0, maxPitch: 85, maxZoom: 24, attributionControl: { compact: true } });
+const map = new maplibregl.Map({ container: "map", style: { version: 8, sources, layers }, bounds: (P.datasetBounds && P.datasetBounds[Object.keys(P.datasets)[0]]) || P.bounds, fitBoundsOptions: { padding: 60 }, pitch: P.hasHeight ? P.pitch : 0, maxPitch: 85, maxZoom: 24, attributionControl: { compact: true } });
 const pitch3d = () => (P.terrain ? Math.max(P.pitch, 55) : P.pitch);  // relief is only readable when tilted
 const overlay = new deck.MapboxOverlay({ layers: [] });
 map.addControl(overlay);
@@ -403,7 +403,7 @@ P.rasters.forEach((r, i) => {
   $("rasters").appendChild(d);
 });
 if (!P.rasters.length) $("rasters").innerHTML = '<div class="crit">No raster layers.</div>';
-function fit() { map.fitBounds(P.bounds, { padding: 60, pitch: state.is3D ? pitch3d() : 0, duration: 500 }); }
+function fit() { map.fitBounds((P.datasetBounds && P.datasetBounds[state.ds]) || P.bounds, { padding: 60, pitch: state.is3D ? pitch3d() : 0, duration: 500 }); }
 function applyTerrain() {
   if (!P.terrain) return;
   try {

@@ -189,13 +189,17 @@ def map_buildings(
             f["properties"] = {}
         data[name] = fc
     w, s, e, n = pd.concat([g.to_crs(4326).geometry for g in datasets.values()]).total_bounds
+    dataset_bounds = {
+        k: [[float(b[0]), float(b[1])], [float(b[2]), float(b[3])]]
+        for k, b in ((k, g.to_crs(4326).total_bounds) for k, g in datasets.items())
+    }
 
     payload = {
         "title": title, "datasets": data, "attributes": [a.to_js() for a in attributes],
         "popupCols": list(popup_cols) if popup_cols else None, "colorBy": color_by,
         "rasters": [r.to_js() for r in (rasters or [])], "basemaps": {
             k: {"label": v[0], "tiles": v[1], "attribution": v[2], "maxzoom": v[3]} for k, v in BASEMAPS.items()
-        }, "basemap": basemap, "bounds": [[float(w), float(s)], [float(e), float(n)]],
+        }, "basemap": basemap, "bounds": [[float(w), float(s)], [float(e), float(n)]], "datasetBounds": dataset_bounds,
         "exaggeration": height_exaggeration, "defaultHeight": default_height,
         "tour": tour, "pitch": pitch, "terrain": terrain, "terrainExaggeration": terrain_exaggeration,
         "topics": [t.to_js() for t in (topics or [])],
