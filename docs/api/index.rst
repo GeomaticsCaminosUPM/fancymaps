@@ -7,5 +7,6 @@ API Reference
    map
    attributes
    rasters
+   layers
    presets
    widgets

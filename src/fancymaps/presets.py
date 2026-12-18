@@ -19,14 +19,14 @@ ROOF_MATERIAL = CategoricalAttribute(
     "rs_roof", "Roof material",
     colors={
         "dark_shadow": "#8744ad", "metallic": "#4299e1", "light_concrete": "#f2e3b3",
-        "asphalt": "#6b7280", "tile": "#c8553d", "concrete": "#b8b8b0", "unknown": "#c9c9c2",
+        "asphalt": "#2f3338", "tile": "#c8553d", "concrete": "#b8b8b0", "unknown": "#c9c9c2",
     },
     aliases={"metalic": "metallic", "metal": "metallic", "bright_concrete": "light_concrete"},
 )  # fmt: skip
 
 HEIGHT = ContinuousAttribute("height", "Height", BLUES, vmin=0, unit=" m")
 N_FLOORS = ContinuousAttribute("nFloors", "Number of floors", BLUES, vmin=1, integer=True)
-YEAR = ContinuousAttribute("year", "Construction year", YEAR_RAMP, integer=True)
+YEAR = ContinuousAttribute("year", "Construction year", YEAR_RAMP, vmin=1985, vmax=2025, integer=True)
 FIRST_YEAR = ContinuousAttribute(
     "rs_firstConstructionYear", "First construction year", YEAR_RAMP, vmin=1975, vmax=2015, integer=True
 )
@@ -37,7 +37,7 @@ GHSL_YEAR = ContinuousAttribute(
     "ghsl_firstConstructionYear", "Year (GHS-BUILT-S)", YEAR_RAMP, vmin=1975, vmax=2015, integer=True
 )
 LAST_YEAR = ContinuousAttribute(
-    "rs_lastModificationYear", "Last modification year", YEAR_RAMP, integer=True
+    "rs_lastModificationYear", "Last modification year", YEAR_RAMP, vmin=1985, vmax=2025, integer=True
 )
 DECADE = ContinuousAttribute("decade", "Construction decade", YEAR_RAMP, integer=True)
 ROOF_TYPE = CategoricalAttribute(
@@ -46,17 +46,38 @@ ROOF_TYPE = CategoricalAttribute(
             "hip": "#4fbf8f", "mixed": "#8744ad", "unknown": "#9e9d94"},
 )  # fmt: skip
 ROOF_INCLINATION = ContinuousAttribute(
-    "roofInclination", "Roof inclination", ["#cde2fb", "#e2c23f", "#c0392b"], vmin=0, unit="°"
+    "roofInclination", "Roof inclination", ["#cde2fb", "#f0e442", "#d55e00"], vmin=0, unit="°"
 )
 CODE_QUALITY = CategoricalAttribute(
     "codeQuality", "Code quality",
-    colors={"pre_code": "#c0392b", "low_code": "#e2a33f", "medium_code": "#4fbf8f",
-            "high_code": "#3987e5"},
+    colors={"pre-code": "#440154", "low-code": "#31688e", "medium-code": "#35b779",
+            "high-code": "#fde725"},
 )  # fmt: skip
+CONSTRUCTION_QUALITY = CategoricalAttribute(
+    "constructionQuality", "Construction quality",
+    colors={"poor": "#440154", "medium": "#31688e", "good": "#35b779", "very good": "#fde725"},
+)  # fmt: skip
+#: One hue per group, shades of it for the specific codes. ``I`` (informal building) is near black and is used
+#: by no other group. Group and detail codes share one dict, ``W`` and ``MUR`` are both and have one color.
+GROUP_COLORS = {
+    "RC": "#0072b2", "S": "#e69f00", "W": "#009e73", "MUR": "#d55e00",
+    "MRC": "#cc79a7", "E": "#8c6d4f", "I": "#262626",
+}  # fmt: skip
+_SYSTEM_COLORS = {
+    **GROUP_COLORS,
+    "CR": "#4299e1", "CR_LWAL": "#2f78c4", "CR_LDUAL": "#6fb0ea", "CR_LFINF": "#9cc9f0",
+    "S_LFM": "#e2793f", "S_LFBR": "#c25b24", "SRC": "#f2a56f",
+    "MCF": "#8744ad", "MR": "#b79ad1", "M": "#6b4a8a",
+    "ADO": "#8c6d4f", "EU": "#b39578",
+}  # fmt: skip
+#: Broad group (column ``structuralSystem`` of exposure_database). Group codes without a fixed color get automatic ones.
 STRUCTURAL_SYSTEM = CategoricalAttribute(
-    "structuralSystem", "Structural system",
-    colors={"ADO": "#8744ad", "CR": "#4299e1", "M": "#e2a33f", "W": "#4fbf8f"},
-)  # fmt: skip
+    "structuralSystem", "Structural system (group)", colors=dict(_SYSTEM_COLORS),
+)
+#: Specific system (column ``structuralSystemDetail`` of exposure_database).
+STRUCTURAL_SYSTEM_DETAIL = CategoricalAttribute(
+    "structuralSystemDetail", "Structural system (detail)", colors=dict(_SYSTEM_COLORS),
+)
 RELATIVE_POSITION = CategoricalAttribute(
     "relativePosition", "Block position",
     colors={"isolated": "#E4E4E4", "lateral": "#A8CBE6", "corner": "#BCA9D8",
@@ -72,8 +93,8 @@ BLOCK_POSITION = CategoricalAttribute(
 
 #: One fixed colourblind-safe colour per source (Okabe-Ito based), shared by every source column.
 SOURCE_COLORS = {
-    "overture": "#0072B2", "osm": "#009E73", "gba": "#E69F00", "microsoft": "#CC79A7",
-    "cadaster": "#56B4E9", "vantor": "#F0E442", "photo": "#7B3294", "user_survey": "#D55E00",
+    "overture": "#0072b2", "osm": "#009e73", "gba": "#e69f00", "microsoft": "#cc79a7",
+    "cadaster": "#56b4e9", "vantor": "#f0e442", "photo": "#7b3294", "user_survey": "#d55e00",
     "height": "#9e9d94",  # nFloorsSource / nFloorsColumn = "height": derived from the height, not counted
 }  # fmt: skip
 _SRC_LABELS = {"user_survey": "User survey", "osm": "OSM", "gba": "GBA"}
@@ -126,9 +147,40 @@ _NORMS = [
 FOOTPRINT_NORMS = [NormAttribute(c, lb, li, w, u, cr, f) for c, lb, li, w, u, cr, f in _NORMS]
 
 #: Known columns in the order they appear in the "Color by" dropdown.
+#: Structural system model (columns of exposure_database). Entropy is high and margin is low where the model is unsure.
+ML_ENTROPY = ContinuousAttribute("ml_structuralSystemEntropy", "Model uncertainty (entropy)",
+                                 ["#fff7bc", "#fec44f", "#d95f0e", "#993404"], vmin=0)
+ML_MARGIN = ContinuousAttribute("ml_structuralSystemMargin", "Model margin (first minus second class)",
+                                ["#993404", "#d95f0e", "#fec44f", "#fff7bc"], vmin=0, vmax=1)
+ML_AGREEMENT = CategoricalAttribute(
+    "mlAgreement", "Model against true label",
+    colors={"agrees": "#009e73", "differs": "#d55e00", "no true label": "#c4c2b8"},
+)  # fmt: skip
+
+def _plan_size(col: str, label: str, unit: str = " m") -> ContinuousAttribute:
+    return ContinuousAttribute(col, label, BLUES, vmin=0, unit=unit)
+
+
+PLAN_SIZES = [
+    _plan_size("sizeL1", "L1, long side"), _plan_size("sizeL2", "L2, short side"),
+    _plan_size("sizeA1", "a1, main shape"), _plan_size("sizeA2", "a2, main shape other axis"),
+    _plan_size("sizeB", "b, setback"), _plan_size("sizeC", "c, setback depth"),
+    ContinuousAttribute("sizeSetbackRatio", "Setback ratio (b / side)", BLUES, vmin=0),
+]
+CONTACTS = [
+    ContinuousAttribute("contactForce", "Contact force", BLUES, vmin=0),
+    ContinuousAttribute("contactConfinementRatio", "Confinement ratio", BLUES, vmin=0),
+    ContinuousAttribute("contactAngularAcc", "Angular acceleration", BLUES),
+    ContinuousAttribute("contactAngle", "Contact angle", BLUES, unit=" deg"),
+    _plan_size("contactHeight", "Contact height"),
+    ContinuousAttribute("contactResultant", "Resultant force", BLUES, vmin=0),
+]
+
 KNOWN: list[Attribute] = [
+    ML_ENTROPY, ML_MARGIN, ML_AGREEMENT,
     HEIGHT, N_FLOORS, ROOF_MATERIAL, ROOF_TYPE, ROOF_INCLINATION, YEAR, FIRST_YEAR, WSF_YEAR, GHSL_YEAR,
-    LAST_YEAR, DECADE, CODE_QUALITY, STRUCTURAL_SYSTEM, RELATIVE_POSITION, BLOCK_POSITION,
+    LAST_YEAR, DECADE, CODE_QUALITY, CONSTRUCTION_QUALITY, STRUCTURAL_SYSTEM_DETAIL, STRUCTURAL_SYSTEM,
+    RELATIVE_POSITION, BLOCK_POSITION, *PLAN_SIZES, *CONTACTS,
     GEOMETRY_SOURCE, HEIGHT_SOURCE, HEIGHT_COLUMN, N_FLOORS_SOURCE, N_FLOORS_COLUMN, *FOOTPRINT_NORMS,
 ]  # fmt: skip
 
@@ -163,10 +215,14 @@ def auto_attributes(gdf, generic: bool = True, max_classes: int = 12) -> list[At
     return out
 
 
-def structural_system_for(values) -> CategoricalAttribute:
-    """Structural-system attribute: fixed colors for known codes, auto for the rest."""
-    base = dict(STRUCTURAL_SYSTEM.colors)
-    extra = CategoricalAttribute.auto("structuralSystem", values).colors
+def structural_system_for(values, column: str = "structuralSystem") -> CategoricalAttribute:
+    """Structural-system attribute: fixed colors for known codes, auto for the rest.
+
+    ``column`` is ``structuralSystem`` (group) or ``structuralSystemDetail`` (specific code).
+    """
+    base = dict(_SYSTEM_COLORS)
+    extra = CategoricalAttribute.auto(column, values).colors
     for k, v in extra.items():
         base.setdefault(k, v)
-    return CategoricalAttribute("structuralSystem", "Structural system", base)
+    label = "Structural system (detail)" if column == "structuralSystemDetail" else "Structural system (group)"
+    return CategoricalAttribute(column, label, base)

@@ -7,17 +7,22 @@ can run unattended.
 
 from __future__ import annotations
 
+import contextlib
+import logging
+import math
 import os
-import shutil
 import tempfile
 import warnings
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 import geopandas as gpd
 import numpy as np
 from shapely.geometry import box, shape
 from shapely.geometry.base import BaseGeometry
+
+logger = logging.getLogger(__name__)
 
 USER_AGENT = "fancymaps-notebook-widgets"
 # Okabe-Ito colorblind-safe colours; shapes also differ by line style (solid vs dashed).
@@ -123,7 +128,7 @@ def validate_mapping(mapping: dict, ids: Sequence[int], labels: Sequence[str],
     missing = [i for i in ids if mapping.get(i) not in labels]
     if missing:
         raise ValueError(f"Cluster ids without a valid label: {missing}")
-    if unique and len(set(mapping[i] for i in ids)) < len(ids):
+    if unique and len({mapping[i] for i in ids}) < len(ids):
         raise ValueError("Each label may only be used once")
     return {int(i): mapping[i] for i in ids}
 
@@ -140,6 +145,27 @@ def _setup_colab():
     if _in_colab():
         from google.colab import output
         output.enable_custom_widget_manager()
+
+
+def fit_map(map_, minx: float, miny: float, maxx: float, maxy: float) -> None:
+    """Centre and zoom an ipyleaflet map on a box (degrees).
+
+    ``fit_bounds`` is ignored while the map is not yet drawn in the frontend, so the centre and the
+    zoom are set directly as well.
+
+    Args:
+        map_: The ``ipyleaflet.Map``.
+        minx: West edge.
+        miny: South edge.
+        maxx: East edge.
+        maxy: North edge.
+    """
+    dlon, dlat = max(maxx - minx, 1e-6), max(maxy - miny, 1e-6)
+    zoom = math.floor(min(math.log2(800 * 360 / (256 * dlon)), math.log2(450 * 180 / (256 * dlat) / 1.1)))
+    map_.center = ((miny + maxy) / 2, (minx + maxx) / 2)
+    map_.zoom = int(min(19, max(1, zoom)))
+    with contextlib.suppress(Exception):  # the frontend may not be there yet
+        map_.fit_bounds([[miny, minx], [maxy, maxx]])
 
 
 def _display(w):
@@ -263,12 +289,13 @@ class AOISelector:
         try:
             fn()
         except Exception as e:
+            logger.exception("Widget action failed")
             self._say(f"Error: {e}", "red")
 
     def _file_path(self):
         if self.upload.value:
             item = self.upload.value[0] if isinstance(self.upload.value, (tuple, list)) \
-                else list(self.upload.value.values())[0]
+                else next(iter(self.upload.value.values()))
             name = item["name"] if isinstance(item, dict) else item.name
             content = item["content"] if isinstance(item, dict) else item.content
             d = Path(tempfile.mkdtemp(prefix="fancymaps_aoi_"))
@@ -327,7 +354,7 @@ class AOISelector:
         """Zoom to ``geom`` with a margin around it (a fraction of its size on every side)."""
         minx, miny, maxx, maxy = geom.bounds
         dx, dy = max(maxx - minx, 1e-4) * margin, max(maxy - miny, 1e-4) * margin
-        self.map.fit_bounds([[max(miny - dy, -85), max(minx - dx, -180)], [min(maxy + dy, 85), min(maxx + dx, 180)]])
+        fit_map(self.map, max(minx - dx, -180), max(miny - dy, -85), min(maxx + dx, 180), min(maxy + dy, 85))
 
     def _zoom_world(self):
         self.map.center, self.map.zoom = (20, 0), 1
@@ -459,7 +486,7 @@ class AOISelector:
 
 
 def select_aoi(file=None, place=None, bbox=None, auto_accept=None,
-               max_area_km2: float | None = 50.0) -> AOISelector:
+               max_area_km2: float | None = 50.0, confirm: bool = True) -> AOISelector:
     """Show the AOI selector (file / place / bbox) and return it.
 
     Args:
@@ -468,12 +495,15 @@ def select_aoi(file=None, place=None, bbox=None, auto_accept=None,
         bbox: ``(minx, miny, maxx, maxy)`` EPSG:4326 to preload.
         auto_accept: Accept immediately; default from env ``FANCYMAPS_AUTO_ACCEPT``.
         max_area_km2: Warn when the AOI is larger than this (None disables).
+        confirm: ``False`` accepts the preloaded AOI at once and shows no map. A map with the AOI and the
+            Accept button is shown for a file, a place, a bbox or a drawing, unless auto-accept is on.
 
     Returns:
         AOISelector; read ``.aoi`` (GeoDataFrame EPSG:4326) after accepting.
     """
-    sel = AOISelector(file, place, bbox, auto_accept, max_area_km2)
-    _display(sel.widget)
+    sel = AOISelector(file, place, bbox, auto_accept if confirm else True, max_area_km2)
+    if sel._aoi is None or not (confirm is False or env_auto_accept(auto_accept)):
+        _display(sel.widget)
     return sel
 
 
@@ -508,7 +538,7 @@ class FilePicker:
 
     def _on_upload(self, _):
         v = self.upload.value
-        item = v[0] if isinstance(v, (tuple, list)) else list(v.values())[0]
+        item = v[0] if isinstance(v, (tuple, list)) else next(iter(v.values()))
         name = item["name"] if isinstance(item, dict) else item.name
         content = item["content"] if isinstance(item, dict) else item.content
         d = Path(tempfile.mkdtemp(prefix="fancymaps_file_"))
@@ -600,7 +630,7 @@ class ClassMatcher:
     def _draw_clusters(self, L, gdf, raster):
         if gdf is not None:
             feats = gdf[[self.column, "geometry"]].copy()
-            feats["_c"] = feats[self.column].map(lambda v: self.colors.get(int(v), "#888") if v == v else "#888")
+            feats["_c"] = feats[self.column].map(lambda v: self.colors.get(int(v), "#888") if not math.isnan(v) else "#888")
             gj = L.GeoJSON(
                 data=feats.__geo_interface__,
                 style_callback=lambda f: {"color": f["properties"]["_c"],
@@ -616,7 +646,7 @@ class ClassMatcher:
             (w, n), (e, _), _, (_, s) = d["coordinates"]
             self.map.add(L.ImageOverlay(url=d["url"], bounds=((s, w), (n, e)), opacity=0.8))
             minx, miny, maxx, maxy = w, s, e, n
-        self.map.fit_bounds([[miny, minx], [maxy, maxx]])
+        fit_map(self.map, minx, miny, maxx, maxy)
 
     def _try_confirm(self):
         try:

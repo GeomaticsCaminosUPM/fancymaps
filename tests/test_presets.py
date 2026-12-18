@@ -36,3 +36,27 @@ def test_source_columns_have_fixed_colours():
     assert attrs["heightColumn"].colors["overture_nFloors"] == SOURCE_COLORS["overture"]
     assert attrs["nFloorsSource"].colors["height"] == SOURCE_COLORS["height"]
     assert len(set(SOURCE_COLORS.values())) == len(SOURCE_COLORS)
+
+
+def test_structural_system_presets_cover_the_standard():
+    import pytest
+
+    from fancymaps import presets
+
+    ss = pytest.importorskip("exposure_database.structural_systems")
+    for attr in (presets.STRUCTURAL_SYSTEM, presets.STRUCTURAL_SYSTEM_DETAIL):
+        for code in (*ss.codes(), *ss.groups()):
+            assert code in attr.colors, code
+    assert presets.STRUCTURAL_SYSTEM.colors["I"] == "#262626"
+
+
+def test_informal_color_is_unique_and_colors_valid():
+    import re
+
+    from fancymaps import presets
+
+    colors = presets._SYSTEM_COLORS
+    assert [k for k, v in colors.items() if v == colors["I"]] == ["I"]
+    assert all(re.fullmatch(r"#[0-9a-f]{6}", v) for v in colors.values())
+    attr = presets.structural_system_for(["I", "CR", "XYZ"], "structuralSystemDetail")
+    assert attr.colors["I"] == "#262626" and "XYZ" in attr.colors

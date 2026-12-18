@@ -24,3 +24,16 @@ htmlcov/
 
 # Temporary executed notebook copies
 examples/_*.ipynb
+.cache/
+*$py.class
+.hypothesis/
+.tox/
+.nox/
+.eggs/
+*.egg
+.venv*/
+venv/
+.vscode/
+.idea/
+*.swp
+Thumbs.db

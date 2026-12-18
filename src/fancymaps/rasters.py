@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import io
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -30,7 +31,7 @@ class RasterLayer:
     Args:
         source: GeoTIFF path, or a 2D / 3D (bands, rows, cols) array.
         name: Layer name in the panel.
-        cmap: Matplotlib colormap for single-band data (ignored for RGB).
+        cmap: Matplotlib colormap name, or a list of hex colours, for single-band data (ignored for RGB).
         opacity: Initial opacity 0-1.
         max_pixels: Downsample so rows*cols <= this (keeps the HTML small).
         vmin: Value for the colormap low end (default: 2nd percentile).
@@ -43,11 +44,12 @@ class RasterLayer:
         nodata: Extra nodata value (file nodata is always honored).
         visible: Initially checked.
         unit: Unit suffix for the colorbar.
+        info: Explanation or citation shown behind the "i" button of the layer.
     """
 
     source: Any
     name: str
-    cmap: str = "viridis"
+    cmap: str | Sequence[str] = "viridis"
     opacity: float = 0.7
     max_pixels: int = 600_000
     vmin: float | None = None
@@ -60,6 +62,7 @@ class RasterLayer:
     nodata: float | None = None
     visible: bool = False
     unit: str = ""
+    info: str = ""
 
     def to_js(self) -> dict:
         """Render to a JSON-able dict with a PNG data URI."""
@@ -72,9 +75,26 @@ class RasterLayer:
         uri = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
         w, s, e, n = bounds
         return {
-            "name": self.name, "url": uri, "opacity": self.opacity, "visible": self.visible,
-            "coordinates": [[w, n], [e, n], [e, s], [w, s]], "legend": legend,
+            "name": self.name, "info": self.info, "url": uri, "opacity": self.opacity, "visible": self.visible,
+            "coordinates": [[w, n], [e, n], [e, s], [w, s]], "legend": legend, "hist": self._hist(bands, legend),
         }  # fmt: skip
+
+    def _hist(self, bands, legend) -> dict | None:
+        """Counts of the values of a single band raster for the plots panel: classes or 20 value bins."""
+        if legend is None or self.hillshade:
+            return None
+        v = bands[0][np.isfinite(bands[0])]
+        if not v.size:
+            return None
+        if legend["type"] == "classes":
+            return {"type": "classes", "items": [{"label": str(i["value"]), "color": i["color"], "n": int((v == k).sum())}
+                                                 for k, i in zip(self.classes, legend["items"])]}
+        lo, hi = float(np.min(v)), float(np.max(v))
+        if hi - lo < 1e-9 * max(1.0, abs(lo), abs(hi)):  # a constant raster, or one that differs by rounding only
+            hi = lo + 1.0
+        n, edges = np.histogram(v.astype("float64"), bins=20, range=(lo, hi))
+        return {"type": "bins", "edges": [float(x) for x in edges], "counts": [int(x) for x in n], "stops": legend["stops"],
+                "lo": legend["min"], "hi": legend["max"], "unit": self.unit}  # fmt: skip
 
     # -- reading ---------------------------------------------------------
     def _read(self):
@@ -173,7 +193,10 @@ class RasterLayer:
         lo = self.vmin if self.vmin is not None else _pct(band, 2)
         hi = self.vmax if self.vmax is not None else _pct(band, 98)
         norm = np.clip((band - lo) / max(hi - lo, 1e-9), 0, 1)
-        cm = matplotlib.colormaps[self.cmap]
+        if isinstance(self.cmap, str):
+            cm = matplotlib.colormaps[self.cmap]
+        else:
+            cm = __import__("matplotlib.colors").colors.LinearSegmentedColormap.from_list("raster", list(self.cmap))
         img = (cm(np.nan_to_num(norm)) * 255).astype("uint8")
         img[..., 3] = np.where(valid, 255, 0)
         stops = [matplotlib.colors.to_hex(cm(t)) for t in np.linspace(0, 1, 5)]

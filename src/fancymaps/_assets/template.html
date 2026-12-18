@@ -10,27 +10,46 @@
 <body>
 <div id="map"></div>
 <aside id="left" class="panel">
-  <h1 id="title"></h1>
-  <label class="ctl hidden" id="dataset-row">Dataset <select id="dataset"></select></label>
-  <label class="ctl hidden" id="topic-row">Topic <select id="topic"></select></label>
-  <label class="ctl">Color by <select id="attribute"></select></label>
-  <label class="ctl">Basemap <select id="basemap"></select></label>
-  <div class="ctl" id="opac">
-    <label>Basemap opacity <input type="range" id="opBase" min="0" max="1" step="0.05" value="1"></label>
-    <label>Buildings opacity <input type="range" id="opBld" min="0" max="1" step="0.05" value="0.9"></label>
+  <div id="slot-top"></div>
+  <div id="left-scroll">
+    <h1 id="title"></h1>
+    <label class="ctl hidden" id="dataset-row">Dataset <select id="dataset"></select></label>
+    <label class="ctl hidden" id="topic-row"><span class="lbl">Topic<span id="topic-info"></span></span><select id="topic"></select></label>
+    <label class="ctl" id="attr-row">Color by <select id="attribute"></select></label>
+    <div class="ctl hidden" id="terrain-box">
+    </div>
+    <details id="vl-box" class="hidden" open><summary>Vector layers</summary><div id="vlayers"></div></details>
+    <details id="layers-box"><summary>Raster layers</summary><div id="rasters"></div></details>
+    <details id="view-box"><summary>View settings</summary>
+      <label class="ctl">Basemap <select id="basemap"></select></label>
+      <label class="chk"><input type="checkbox" id="bmGray"> Black and white basemap</label>
+      <div class="ctl" id="opac">
+        <label>Basemap opacity <input type="range" id="opBase" min="0" max="1" step="0.05" value="1"></label>
+        <label id="opBld-row">Buildings opacity <input type="range" id="opBld" min="0" max="1" step="0.05" value="0.9"></label>
+      </div>
+      <div class="ctl" id="terrain-sliders">
+        <label id="terrain-row" class="hidden">Terrain exaggeration <input type="range" id="exTerrain" min="1" max="6" step="0.1" value="1"></label>
+        <label id="depth-row" class="hidden">Depth exaggeration <input type="range" id="exDepth" min="0.5" max="5" step="0.1" value="1"></label>
+        <label id="vdepth-row" class="hidden">View depth (km) <input type="range" id="vDepth" min="0" max="1" step="0.5" value="0"></label>
+        <label id="bld-row" class="hidden">Building exaggeration <input type="range" id="exBld" min="1" max="5" step="0.1" value="1"></label>
+      </div>
+    </details>
   </div>
-  <div class="ctl hidden" id="terrain-box">
-    <label>Terrain exaggeration <input type="range" id="exTerrain" min="0" max="6" step="0.1" value="1.5"></label>
+  <div id="legend-dock">
+    <h3 id="dock-title">Legend</h3>
+    <div id="legend"></div>
+    <div id="llegends"></div>
+    <div id="rlegends"></div>
   </div>
-  <div id="legend"></div>
-  <div id="rlegends"></div>
-  <details id="layers-box"><summary>Raster layers</summary><div id="rasters"></div></details>
 </aside>
 <aside id="right" class="panel">
-  <div class="head"><h2 id="chartTitle">Distribution</h2><button id="closePlots" title="Close">×</button></div>
+  <div id="toolbar"></div>
+  <select id="plotSel" title="Plot"></select>
   <div id="chart"></div>
 </aside>
-<aside id="popup" class="panel hidden"><div class="head"><h2>Selected building</h2><button id="popup-close" title="Close">×</button></div><div id="popup-body"></div></aside>
+<aside id="section" class="panel hidden"><div class="head"><h2>Cross-section</h2><span id="secStatus" class="crit"></span><select id="secWidth" title="Swath width"><option value="2">2 km</option><option value="5">5 km</option><option value="10" selected>10 km</option><option value="25">25 km</option><option value="50">50 km</option></select><button id="secClose" title="Close">×</button></div><div id="secBody"></div></aside>
+<div id="secTip" class="hidden"></div>
+<aside id="popup" class="panel hidden"><div class="head"><h2 id="popup-title">Selected building</h2><button id="popup-close" title="Close">×</button></div><div id="popup-body"></div><div id="popup-sec"></div></aside>
 <script id="payload" type="application/json">__PAYLOAD__</script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/deck.gl@9.0.38/dist.min.js"></script>

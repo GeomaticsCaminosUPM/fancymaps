@@ -34,19 +34,24 @@ low-cardinality text column gets a generic attribute.
 
 ## Naming conventions
 
-Presets recognise `height`, `nFloors`, `year`, `rs_firstConstructionYear`, `rs_lastModificationYear`, `rs_roof`, `roofType`, `codeQuality`, `structuralSystem`, `blockPosition` and the `{NORM}_{param}` norm columns. Other columns work as generic attributes. Columns starting with `_` are hidden from the popup (used by `Arrow(segments=...)`). Basemap ids, `Topic` and `Arrow` arguments: [Naming conventions](https://geomaticscaminosupm.github.io/fancymaps/naming.html).
+Presets recognise `height`, `nFloors`, `year`, `rs_firstConstructionYear`, `rs_lastModificationYear`, `rs_roof`, `roofType`, `codeQuality`, `constructionQuality`, `structuralSystemDetail`, `structuralSystem`, `blockPosition` and the `{NORM}_{param}` norm columns. Other columns work as generic attributes. Columns starting with `_` are hidden from the popup (used by `Arrow(segments=...)`). Basemap ids, `Topic` and `Arrow` arguments: [Naming conventions](https://geomaticscaminosupm.github.io/fancymaps/naming.html).
 
 ## API
 
 | Name | Purpose |
 |---|---|
-| `map_buildings(gdf, color_by, height_col, attributes, rasters, basemap, title, out_html, ...)` | Build the map. `gdf` may be `{name: gdf}` for a dataset dropdown. |
+| `map_buildings(gdf, color_by, height_col, attributes, rasters, basemap, title, out_html, ...)` | Build the map. `gdf` may be `{name: gdf}` for a dataset dropdown, or `None` with `layers=[...]`. |
 | `BuildingMap` | Result: `.save(path)`, `.html`, inline display. |
 | `CategoricalAttribute(name, label, colors, order, labels, aliases)` | Discrete classes. |
 | `ContinuousAttribute(name, label, palette, vmin, vmax, unit, integer)` | Numeric on a palette. |
 | `NormAttribute(name, label, limit, worse_is_high, unit, criteria)` | Numeric vs a code limit, green to red, its chart is the cumulative share of buildings equal or better than each value. |
-| `Topic(name, color_by, attributes, view, rasters, arrows, popup, ...)` | Dropdown preset: attributes, 2D/3D, rasters, arrows and popup columns together. |
+| `Topic(name, color_by, attributes, view, rasters, arrows, popup, layers, buildings, ...)` | Dropdown preset: attributes, 2D/3D, rasters, arrows, popup columns and vector layers together. |
 | `Arrow(segments, col, style, width, dash, gray, ...)` | Arrows or dimension lines on every building, told apart by pattern, width and grey level (never colour). |
+| `LineLayer(gdf, name, color_by, width, dash, ...)` | Lines such as fault traces, draped on the terrain, or under it with Z (depth). |
+| `SurfaceLayer(gdf, name, color_by, depth_shading, ...)` | Polygons with Z (fault planes), semi transparent in 3D, the top trace in 2D. |
+| `PointLayer(gdf, name, size_by, size_scale, color_by, depth_col, drop_lines, ...)` | Points such as earthquakes, sized and coloured by attributes, as spheres at depth in 3D. |
+
+Layers below the ground show through a translucent terrain (`underground=True` or the switch in the panel). A toolbar button draws a vertical cross-section. Explanations go in `info=` arguments and open behind an "i" button.
 | `RasterLayer(source, name, cmap, opacity, max_pixels, vmin, vmax, classes, rgb, hillshade, bounds)` | Downsampled GeoTIFF/array overlay with opacity slider. |
 | `auto_attributes(gdf)` | Attributes for the known columns present. |
 
@@ -71,7 +76,7 @@ and embedded as PNG, keeping typical maps at 1-5 MB.
 `fancymaps.presets` holds ready-made attributes: `HEIGHT`, `N_FLOORS`, `YEAR`,
 `FIRST_YEAR`, `LAST_YEAR`, `ROOF_MATERIAL` (`dark_shadow`, `metallic`, `light_concrete`,
 `asphalt`, `tile`, `concrete`, aliases `metalic`, `bright_concrete`), `ROOF_TYPE`,
-`ROOF_INCLINATION`, `CODE_QUALITY`, `STRUCTURAL_SYSTEM`, `RELATIVE_POSITION`, the source columns
+`ROOF_INCLINATION`, `CODE_QUALITY`, `CONSTRUCTION_QUALITY`, `STRUCTURAL_SYSTEM`, `RELATIVE_POSITION`, the source columns
 `GEOMETRY_SOURCE`, `HEIGHT_SOURCE`, `N_FLOORS_SOURCE`, `HEIGHT_COLUMN` (fixed colours per source: `overture`, `osm`,
 `gba`, `microsoft`, `cadaster`, `vantor`, `photo`, `user_survey`, `height`, other names are grey), and
 `FOOTPRINT_NORMS` (the footprint_attributes shape/regularity indices with their code limits).
@@ -101,6 +106,6 @@ License: EUPL-1.2.
 
 ## Notebook widgets
 
-`pip install "fancymaps[widgets]"` adds `fm.select_aoi()` (file / place name / bbox, always shown on a map),
+`pip install "fancymaps[widgets]"` adds `fm.select_aoi()` (file / place name / bbox, shown on a map with the AOI and an accept button, `confirm=False` skips the map),
 `fm.pick_file()` and `fm.match_classes()` (cluster id to label on a map). Set `FANCYMAPS_AUTO_ACCEPT=1`
 (or pass `auto_accept=True` with preset arguments) to run notebooks unattended.

@@ -5,12 +5,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 #: Neutral color for missing / unrecognised values.
-UNLABELED_COLOR = "#9e9d94"
+UNLABELED_COLOR = "#c4c2b8"
 
 #: Default categorical palette for classes without a fixed color.
 AUTO_PALETTE = [
-    "#4299e1", "#e2a33f", "#4fbf8f", "#8744ad", "#e2793f",
-    "#c0392b", "#6b7280", "#d98fb0", "#7dbbae", "#bca9d8",
+    "#0072b2", "#e69f00", "#009e73", "#cc79a7", "#56b4e9",
+    "#d55e00", "#f0e442", "#6b7280", "#7b3294", "#8c6d4f",
 ]  # fmt: skip
 
 
@@ -98,7 +98,8 @@ class NormAttribute:
         limit: Reference limit; the color turns yellow at the limit.
         worse_is_high: ``False`` if values *below* the limit are the bad ones.
         unit: Unit suffix.
-        criteria: One-line description shown in the legend.
+        criteria: Explanation shown behind the "i" button of the legend (older name of ``info``).
+        info: Same as ``criteria``. Used when set.
         family: Optional dropdown grouping key.
     """
 
@@ -109,12 +110,13 @@ class NormAttribute:
     unit: str = ""
     criteria: str = ""
     family: str | None = None
+    info: str = ""
 
     def to_js(self) -> dict:
         return {
             "kind": "norm", "name": self.name, "label": self.label, "limit": self.limit,
             "worseIsHigh": self.worse_is_high, "unit": self.unit,
-            "criteria": self.criteria, "family": self.family or self.name,
+            "criteria": self.info or self.criteria, "family": self.family or self.name,
         }  # fmt: skip
 
 

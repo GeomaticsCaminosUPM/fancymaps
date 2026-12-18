@@ -93,11 +93,26 @@ def test_topic_default_rasters_and_fixed_color():
         fm.Topic("bad", fixed_color="gray").to_js()
 
 
-def test_html_has_no_hillshade_and_separate_popup(tmp_path):
+def test_html_has_no_hillshade_basemap_and_separate_popup(tmp_path):
     import geopandas as gpd
     from shapely.geometry import box
 
     g = gpd.GeoDataFrame({"id": ["a"], "height": [9.0]}, geometry=[box(-79.5, 9.0, -79.4999, 9.0001)], crs=4326)
     html = fm.map_buildings(g, out_html=tmp_path / "m.html").html
-    assert "hillshade" not in html.lower().replace("hillshade=", "")
+    assert "world_hillshade" not in html.lower()
     assert '<aside id="popup"' in html and 'id="right"' in html
+
+
+def test_height_is_kept_when_it_is_not_an_attribute(gdf):
+    p = _payload(fm.map_buildings(gdf, color_by="year", attributes=[fm.ContinuousAttribute("year", "Year", ["#fff", "#000"])]).html)
+    name = next(iter(p["datasets"]))
+    assert "height" in p["datasets"][name]["cols"]
+
+
+def test_histogram_of_a_nearly_constant_raster():
+    import numpy as np
+
+    data = np.full((8, 8), 0.3, "float32")
+    data[0, 0] = np.nextafter(np.float32(0.3), np.float32(1.0))  # differs in the last bit
+    js = fm.RasterLayer(data, "A", bounds=(0, 0, 1, 1)).to_js()
+    assert js["hist"]["type"] == "bins" and sum(js["hist"]["counts"]) == 64

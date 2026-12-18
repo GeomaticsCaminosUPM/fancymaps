@@ -10,7 +10,7 @@ import fancymaps as fm
 
 
 def _payload(html):
-    m = re.search(r'<script id="payload" type="application/json">(.*?)</script>', html, re.S)
+    m = re.search(r'<script id="payload" type="application/json">(.*?)</script>', html, re.DOTALL)
     return json.loads(m.group(1).replace("<\\/", "</"))
 
 
@@ -48,5 +48,5 @@ def test_arrow_segments_are_packed_hidden_and_uncoloured():
     arrow = payload["topics"][0]["arrows"][0]
     assert arrow["segments"] == "_arr_L1" and arrow["dash"] == [4, 3] and arrow["gray"] == 0.4
     assert "color" not in arrow  # arrows are told apart by pattern, width and grey level, never by colour
-    cols = payload["datasets"][list(payload["datasets"])[0]]["cols"]
+    cols = payload["datasets"][next(iter(payload["datasets"]))]["cols"]
     assert cols["_arr_L1"][0] == [-50, 0, 50, 0]

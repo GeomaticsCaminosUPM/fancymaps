@@ -14,15 +14,27 @@ import pandas as pd
 import shapely
 
 from .attributes import Attribute
+from .layers import _VectorLayer
 from .presets import auto_attributes
-from .topics import Topic
 from .rasters import RasterLayer
+from .topics import Topic
 
 #: Basemap ids accepted by ``basemap=``.
 _ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/{}/MapServer/tile/{{z}}/{{y}}/{{x}}"
+#: OpenMapTiles styles (vector). The style files come from the openmaptiles GitHub organisation.
+#: The map swaps their tile source for the free OpenFreeMap tiles, so no key is needed.
+_OMT = "https://raw.githubusercontent.com/openmaptiles/{}/master/style.json"
+_OMT_ATTR = "OpenMapTiles, OpenStreetMap contributors"
+VECTOR_BASEMAPS = ("light", "dark", "osm_bright", "maptiler_basic", "toner", "maptiler_3d", "fiord", "liberty")
 BASEMAPS = {
-    "dark": ("Dark gray", _ESRI.format("Canvas/World_Dark_Gray_Base"), "Esri, HERE, Garmin", 16),
-    "light": ("Light gray", _ESRI.format("Canvas/World_Light_Gray_Base"), "Esri, HERE, Garmin", 16),
+    "light": ("Positron", _OMT.format("positron-gl-style"), _OMT_ATTR, 22),
+    "dark": ("Dark Matter", _OMT.format("dark-matter-gl-style"), _OMT_ATTR, 22),
+    "osm_bright": ("OSM Bright", _OMT.format("osm-bright-gl-style"), _OMT_ATTR, 22),
+    "maptiler_basic": ("MapTiler Basic", _OMT.format("maptiler-basic-gl-style"), _OMT_ATTR, 22),
+    "toner": ("Toner", _OMT.format("maptiler-toner-gl-style"), _OMT_ATTR, 22),
+    "maptiler_3d": ("MapTiler 3D", _OMT.format("maptiler-3d-gl-style"), _OMT_ATTR, 22),
+    "fiord": ("Fiord Color", _OMT.format("fiord-color-gl-style"), _OMT_ATTR, 22),
+    "liberty": ("OSM Liberty", "https://raw.githubusercontent.com/openmaptiles/osm-liberty-gl-style/gh-pages/style.json", _OMT_ATTR, 22),
     "esri_street": ("Esri street map", _ESRI.format("World_Street_Map"), "Esri, HERE, Garmin", 19),
     "esri_topo": ("Esri topographic", _ESRI.format("World_Topo_Map"), "Esri, HERE, Garmin", 19),
     "google_hybrid": ("Google hybrid", "https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", "© Google", 20),
@@ -95,7 +107,7 @@ def _prepare(gdf, cols, height_col, simplify, precision):
 
 
 def map_buildings(
-    gdf: gpd.GeoDataFrame | dict[str, gpd.GeoDataFrame],
+    gdf: gpd.GeoDataFrame | dict[str, gpd.GeoDataFrame] | None = None,
     color_by: str | None = None,
     height_col: str | None = "height",
     attributes: Sequence[Attribute] | None = None,
@@ -113,21 +125,26 @@ def map_buildings(
     notebook_height: int = 650,
     generic: bool = True,
     terrain: bool = True,
-    terrain_exaggeration: float = 1.5,
+    terrain_exaggeration: float | None = None,
     topics: Sequence[Topic] | None = None,
     all_columns: bool = False,
+    layers: Sequence[_VectorLayer] | None = None,
+    depth_exaggeration: float = 1.0,
+    underground: bool = False,
+    bearing: float = 0.0,
+    bounds: Sequence[float] | None = None,
 ) -> BuildingMap:
     """Render building footprints as an interactive, self-contained 3D map.
 
     Args:
-        gdf: Footprints (any CRS), or ``{name: gdf}`` for a dataset dropdown.
+        gdf: Footprints (any CRS), or ``{name: gdf}`` for a dataset dropdown. ``None`` draws only ``layers``.
         color_by: Column to color by at start (default: first known attribute).
         height_col: Column with heights in metres for extrusion; ``None`` or
             missing uses *default_height*.
         attributes: Attribute specs (see :mod:`fancymaps.presets`). Default:
             :func:`~fancymaps.presets.auto_attributes` on the data.
         rasters: Raster overlays drawn under the buildings.
-        basemap: One of ``"light"``, ``"dark"``, ``"esri_street"``, ``"esri_topo"``, ``"satellite"``, ``"google_hybrid"``,
+        basemap: One of ``"light"`` (Positron), ``"dark"`` (Dark Matter), ``"osm_bright"``, ``"maptiler_basic"``, ``"toner"``, ``"maptiler_3d"``, ``"fiord"``, ``"liberty"``, ``"esri_street"``, ``"esri_topo"``, ``"satellite"``, ``"google_hybrid"``,
             ``"google_satellite"``.
         title: Title shown in the panel.
         out_html: If given, also save the HTML here.
@@ -143,7 +160,18 @@ def map_buildings(
         topics: :class:`~fancymaps.topics.Topic` presets shown in a "Topic" dropdown; each
             switches attributes, 2D/3D view, rasters and direction arrows at once.
         all_columns: Embed every column (shown in the popup's "All columns" expander).
+        layers: :class:`~fancymaps.layers.LineLayer`, :class:`~fancymaps.layers.SurfaceLayer` and
+            :class:`~fancymaps.layers.PointLayer` objects. Topics choose which ones are shown (``Topic.layers``).
+        depth_exaggeration: Vertical multiplier for depths below the terrain (surfaces, hypocentres, lines
+            with Z). The terrain exaggeration applies on top.
         terrain_exaggeration: Initial vertical exaggeration of the terrain (a slider in the page changes it).
+            ``None`` uses 1, the true scale. The slider cannot go below 1.
+        underground: Start in the underground view: the basemap and terrain are translucent so that
+            fault planes and hypocentres below the ground can be seen. The panel has a switch for it.
+            With an opaque terrain, objects below the ground are hidden by it. The camera cannot go below
+            the ground (the pitch is limited to 85 degrees), so use the cross-section for a view from the side.
+        bearing: Initial camera bearing in degrees.
+        bounds: ``(west, south, east, north)`` of the view. Only needed for a map without buildings and layers.
         terrain: In 3D mode, also show terrain relief (open AWS elevation tiles) and place the
             buildings on it. 3D mode is disabled when no building has a height.
 
@@ -157,6 +185,19 @@ def map_buildings(
     basemap = _ALIASES.get(basemap, basemap)
     if basemap not in BASEMAPS:
         raise ValueError(f"basemap must be one of {sorted(BASEMAPS)}")
+    layers = list(layers or [])
+    names = [la.name for la in layers]
+    if len(set(names)) != len(names):
+        raise ValueError("layer names must be unique")
+    for t in topics or []:
+        unknown = [n for n in (t.layers or []) if n not in names]
+        if unknown:
+            raise ValueError(f"topic {t.name!r} uses unknown layers {unknown}, available: {names}")
+    no_buildings = gdf is None
+    if no_buildings:
+        if not layers and bounds is None:
+            raise ValueError("pass a GeoDataFrame of buildings, at least one layer or bounds")
+        gdf = gpd.GeoDataFrame({"id": []}, geometry=[], crs=4326)
     datasets = gdf if isinstance(gdf, dict) else {title: gdf}
     first = next(iter(datasets.values()))
     if attributes is None:
@@ -167,10 +208,10 @@ def map_buildings(
         attributes = list(merged.values())
     attributes = [a for a in attributes if any(a.name in g.columns for g in datasets.values())]
     attr_cols = [a.name for a in attributes]
-    cols = list(dict.fromkeys(attr_cols + list(popup_cols or []) + [c for t in (topics or []) for a in t.arrow_list() for c in (a.col, a.segments) if c]
+    cols = list(dict.fromkeys(attr_cols + ([height_col] if height_col else []) + list(popup_cols or []) + [c for t in (topics or []) for a in t.arrow_list() for c in (a.col, a.segments) if c]
                          + [a.length_col for t in (topics or []) for a in t.arrow_list() if a.length_col]
                          + [c for t in (topics or []) for c in (t.popup or [])]))
-    if not attributes:
+    if not attributes and not no_buildings:
         raise ValueError("no attribute to color by: pass attributes= or add known columns")
     if color_by is not None and color_by not in attr_cols:
         raise ValueError(f"color_by={color_by!r} not among attributes {attr_cols}")
@@ -188,23 +229,30 @@ def map_buildings(
         for f in fc["features"]:
             f["properties"] = {}
         data[name] = fc
-    w, s, e, n = pd.concat([g.to_crs(4326).geometry for g in datasets.values()]).total_bounds
+    boxes = [g.to_crs(4326).total_bounds for g in datasets.values() if len(g)]
+    layer_js = [la.to_js() for la in layers]
+    boxes += [la["bounds"] for la in layer_js]
+    if bounds is not None:
+        boxes.append(list(bounds))
+    w, s, e, n = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
     dataset_bounds = {
         k: [[float(b[0]), float(b[1])], [float(b[2]), float(b[3])]]
-        for k, b in ((k, g.to_crs(4326).total_bounds) for k, g in datasets.items())
+        for k, b in ((k, g.to_crs(4326).total_bounds if len(g) else [w, s, e, n]) for k, g in datasets.items())
     }
 
+    has_height = (not no_buildings) and bool(height_col) and any(
+        height_col in g.columns and g[height_col].notna().any() for g in datasets.values())
     payload = {
         "title": title, "datasets": data, "attributes": [a.to_js() for a in attributes],
         "popupCols": list(popup_cols) if popup_cols else None, "colorBy": color_by,
         "rasters": [r.to_js() for r in (rasters or [])], "basemaps": {
-            k: {"label": v[0], "tiles": v[1], "attribution": v[2], "maxzoom": v[3]} for k, v in BASEMAPS.items()
+            k: {"label": v[0], "tiles": v[1], "attribution": v[2], "maxzoom": v[3], "vector": k in VECTOR_BASEMAPS} for k, v in BASEMAPS.items()
         }, "basemap": basemap, "bounds": [[float(w), float(s)], [float(e), float(n)]], "datasetBounds": dataset_bounds,
         "exaggeration": height_exaggeration, "defaultHeight": default_height,
         "tour": tour, "pitch": pitch, "terrain": terrain, "terrainExaggeration": terrain_exaggeration,
-        "topics": [t.to_js() for t in (topics or [])],
-        "hasHeight": bool(height_col) and any(
-            height_col in g.columns and g[height_col].notna().any() for g in datasets.values()),
+        "topics": [t.to_js() for t in (topics or [])], "layers": layer_js, "noBuildings": no_buildings,
+        "depthExaggeration": depth_exaggeration, "underground": underground, "bearing": bearing, "hasHeight": has_height,
+        "can3d": has_height or bool(layers),
     }  # fmt: skip
     del first
     assets = resources.files("fancymaps") / "_assets"

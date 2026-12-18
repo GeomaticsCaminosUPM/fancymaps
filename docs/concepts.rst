@@ -47,7 +47,7 @@ Presets
 ``N_FLOORS``, ``YEAR``, ``FIRST_YEAR``, ``LAST_YEAR``, ``ROOF_MATERIAL``
 (``dark_shadow``, ``metallic``, ``light_concrete``, ``asphalt``, ``tile``,
 ``concrete``, aliases ``metalic``, ``bright_concrete``), ``ROOF_TYPE``,
-``ROOF_INCLINATION``, ``CODE_QUALITY``, ``STRUCTURAL_SYSTEM``,
+``ROOF_INCLINATION``, ``CODE_QUALITY``, ``CONSTRUCTION_QUALITY``, ``STRUCTURAL_SYSTEM`` (group), ``STRUCTURAL_SYSTEM_DETAIL``,
 ``RELATIVE_POSITION``, the source columns ``GEOMETRY_SOURCE``, ``HEIGHT_SOURCE``,
 ``N_FLOORS_SOURCE``, ``HEIGHT_COLUMN`` (one fixed colour per source, other names are grey) and ``FOOTPRINT_NORMS`` (the footprint_attributes
 shape/regularity indices with their code limits).
@@ -102,6 +102,86 @@ mode), so the maps work in black and white and for colour-blind readers. Each se
   centre of its bounding box** (``fm.pack_segments``). Every segment becomes one arrow, so a building can
   carry several, and they sit exactly where they were measured. Alternatively ``col`` (a bearing in degrees)
   with ``length_col`` or ``length_m`` draws one arrow from the centre.
+
+Line, surface and point layers
+------------------------------
+
+Besides buildings, a map can draw faults, earthquakes and similar data. There are three layer classes, all
+built from a GeoDataFrame and passed with ``layers=[...]``. Colour comes from the same attribute classes as
+the buildings (``CategoricalAttribute``, ``ContinuousAttribute``, ``NormAttribute``). Pass ``None`` instead of
+the buildings when the map only has layers.
+
+``fm.LineLayer``
+   LineStrings such as fault traces. ``width`` is in pixels or metres (``width_unit``). ``dash`` makes a dashed
+   line. In 3D mode the lines drape on the terrain. If the coordinates have Z, Z is the **depth below the
+   surface** (positive down) and the line runs under the terrain.
+
+``fm.SurfaceLayer``
+   Polygons with Z, such as fault planes from the top trace down to the bottom depth. In 3D mode they are
+   semi transparent surfaces with edge lines, placed below the terrain. The top edge follows the terrain. In 2D
+   mode only the top edge (the fault trace) is drawn. ``depth_shading=True`` colours the plane in depth bands.
+   The "Colour by" list of the layer offers "Depth" as well.
+
+``fm.PointLayer``
+   Points such as hypocentres. ``size_by`` sets the size and ``color_by`` the colour. With ``depth_col``
+   (or Z) a point sits at its depth below the terrain in 3D mode. In 2D it is a circle. In 3D it is a shaded
+   sphere with a true size in space. ``drop_lines=True`` adds thin lines up to the surface.
+
+Depths are in ``depth_unit`` (``"m"`` or ``"km"``, surfaces and points default to ``"km"``). In 3D mode a depth
+is multiplied by ``depth_exaggeration`` (a slider in the panel). The terrain exaggeration does not apply to depths.
+The terrain exaggeration is 1 by default, the true scale. The slider goes from 1 to 6. Pass
+``terrain_exaggeration`` to start higher. Maps without buildings also draw a soft shaded
+relief in 3D, so that the terrain reads on flat basemaps.
+
+Point sizes run from ``min_size`` to ``max_size`` pixels over ``size_range`` (default 2nd to 98th percentile).
+``size_scale`` is ``"linear"`` (size grows with the value), ``"sqrt"`` (area grows with the value) or
+``"magnitude"`` (``min_size * 10 ** (0.15 * (m - low))``, a factor 1.4 per magnitude unit, clipped at
+``max_size``). For time use a numeric column such as the year.
+
+Underground view
+   Objects below the ground are hidden by an opaque terrain. This is the depth test. The "Underground view"
+   switch in the panel (or ``underground=True``) makes the basemap translucent and draws the layers without that
+   test, so fault planes and hypocentres show through the ground. Topics with surfaces or points at depth start
+   in this view. The camera cannot go below the ground: the pitch is limited to 85 degrees. Use the "Side" button
+   for a grazing view and the cross-section for a true side view.
+
+Cross-section
+   The section button in the map toolbar starts a section. Click two points on the map. A panel shows the
+   hypocentres inside the swath (the width is a list in the panel), the cut of each fault plane with the vertical
+   plane under the line, and the crossings of the traces. The axes are distance along the line and depth, at
+   the same scale. Depth is below the surface, so the terrain relief is not drawn.
+
+Every layer has a visibility checkbox, an opacity slider and a "colour by" list in the "Vector layers" box.
+Clicking a feature opens the popup with the ``popup`` columns. The legend shows one block per visible layer
+(colours, line or surface swatches and a size legend for points). The Plots tab has one chart per visible
+layer. Presentation mode keeps these legends.
+
+.. code-block:: python
+
+   import fancymaps as fm
+
+   layers = [
+       fm.LineLayer(traces, "Fault traces", color_by="slip_type", width=3),
+       fm.SurfaceLayer(planes, "Fault planes", color_by="slip_type", depth_unit="km"),
+       fm.PointLayer(quakes, "Earthquakes", size_by="magnitude", size_scale="magnitude",
+                     color_by="depth", depth_col="depth"),
+   ]
+   topics = [
+       fm.Topic("Faults", layers=["Fault traces", "Fault planes"], buildings=False),
+       fm.Topic("Earthquakes", layers=["Earthquakes", "Fault traces"], buildings=False),
+   ]
+   fm.map_buildings(None, layers=layers, topics=topics, out_html="faults.html")
+
+Information
+   Explanations and citations never sit in the legend or the plots. ``Topic.info``, the ``info`` argument of
+   every layer and of ``RasterLayer`` and ``NormAttribute.criteria`` open in a popover when the small "i" button
+   next to the title is clicked. The popover closes on a second click, on a click outside or with Escape. The
+   text is plain, with blank lines for paragraphs and ``[text](https://...)`` for links. ``Topic.description``
+   is the older name of ``Topic.info``.
+
+A topic chooses the layers. Choosing it switches every vector layer off and only ``Topic.layers`` on.
+``Topic.buildings=False`` hides the buildings, so one map can hold topics such as Faults, Earthquakes, Hazard
+maps and Geology. Topics without ``layers`` behave as before.
 
 Norm compliance chart
 ---------------------

@@ -8,30 +8,34 @@ Quick start:
 
 from . import presets
 from .attributes import CategoricalAttribute, ContinuousAttribute, NormAttribute
-from .topics import Arrow, Topic, pack_segments
+from .layers import LineLayer, PointLayer, SurfaceLayer
 from .map import BASEMAPS, BuildingMap, map_buildings
 from .presets import auto_attributes
 from .rasters import RasterLayer
+from .topics import Arrow, Topic, pack_segments
 from .widgets import AOISelector, ClassMatcher, FilePicker, match_classes, pick_file, select_aoi
 
 __version__ = "0.1.0"
 __all__ = [
-    "Arrow",
-    "Topic",
-    "pack_segments",
-    "AOISelector",
     "BASEMAPS",
+    "AOISelector",
+    "Arrow",
     "BuildingMap",
     "CategoricalAttribute",
     "ClassMatcher",
-    "FilePicker",
     "ContinuousAttribute",
+    "FilePicker",
+    "LineLayer",
     "NormAttribute",
+    "PointLayer",
     "RasterLayer",
+    "SurfaceLayer",
+    "Topic",
     "auto_attributes",
     "map_buildings",
     "match_classes",
+    "pack_segments",
     "pick_file",
-    "select_aoi",
     "presets",
+    "select_aoi",
 ]  # fmt: skip

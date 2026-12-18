@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Sequence
 
 
 @dataclass
@@ -38,7 +38,7 @@ class Arrow:
         width: Line width in pixels (thickness distinguishes sets).
         dash: ``(dash, gap)`` pattern in multiples of the width, or None for a solid line.
         gray: Grey level, 0 = black (default) to 1 = white; mirrored in dark mode.
-        note: Small text shown under the "Arrows" legend heading (e.g. the arrow scale).
+        note: Text shown behind the "i" button of the "Arrows" legend heading (e.g. the arrow scale).
         visible: Initial state of the legend checkbox.
         segments: Column with the packed segments (see above).
     """
@@ -76,7 +76,7 @@ def pack_segments(x1, y1, x2, y2, centre_x, centre_y):
     Returns:
         ``[dx1, dy1, dx2, dy2]`` rounded to integer decimetres, ready to be concatenated per building.
     """
-    return [int(round((v - c) * 10)) for v, c in ((x1, centre_x), (y1, centre_y), (x2, centre_x), (y2, centre_y))]
+    return [round((v - c) * 10) for v, c in ((x1, centre_x), (y1, centre_y), (x2, centre_x), (y2, centre_y))]
 
 
 @dataclass
@@ -87,8 +87,9 @@ class Topic:
         name: Label in the dropdown, e.g. ``"Height"``.
         color_by: Attribute (column) coloured when the topic is chosen.
         attributes: Attribute names offered in "Color by" for this topic (default: all).
-        view: ``"3d"`` (extruded, tilted) or ``"2d"`` (flat, top-down). Falls back to 2D
-            when no building has a height.
+        view: ``"3d"`` or ``"2d"``. The first topic starts in this view. Later, choosing a ``"2d"``
+            topic switches to the flat view and any other topic keeps the view and camera of the user.
+            Falls back to 2D when no building has a height.
         rasters: Names (or name fragments) of the raster layers listed for this topic (and switched
             on when ``default_rasters`` is None).
         arrows: ``Arrow`` specs (or a column name for a simple arrow).
@@ -102,7 +103,16 @@ class Topic:
         popup: Columns shown when a building is clicked; all others sit behind an
             "All columns" expander. Default: the topic's attributes.
         basemap: Optional basemap key to switch to (e.g. ``"satellite"``).
-        description: One line shown under the Topic dropdown.
+        info: Explanation shown in a popover when the "i" button next to the Topic dropdown is clicked.
+            Plain text, with optional ``[text](https://...)`` links and blank lines for paragraphs.
+        description: Older name of ``info``. Used as ``info`` when that is empty.
+        layers: Names of the vector layers (``LineLayer``, ``SurfaceLayer``, ``PointLayer``) shown when the
+            topic is chosen. Choosing a topic first switches EVERY vector layer off, then only these on
+            (None or empty: none).
+        buildings: Draw the building footprints in this topic (False for topics that only show layers).
+        distributions: ``{column: [label columns]}``. The building popup draws the column (a dict such as
+            ``{"RC": 0.7, "MUR": 0.3}`` or its JSON text) as bars, and marks the class held by the first
+            label column that has a value.
     """
 
     name: str
@@ -117,6 +127,10 @@ class Topic:
     available_rasters: Sequence[str] | None = None
     default_rasters: Sequence[str] | None = None
     fixed_color: str | None = None
+    layers: Sequence[str] | None = None
+    buildings: bool = True
+    info: str = ""
+    distributions: dict[str, Sequence[str]] | None = None
 
     def arrow_list(self) -> list[Arrow]:
         """Arrows as a list of :class:`Arrow`."""
@@ -137,7 +151,9 @@ class Topic:
                 "view": self.view, "rasters": list(self.rasters),
                 "arrows": [a.to_js() for a in self.arrow_list()],
                 "popup": list(self.popup) if self.popup else None,
-                "basemap": self.basemap, "description": self.description,
+                "basemap": self.basemap, "info": self.info or self.description,
                 "availableRasters": list(self.available_rasters) if self.available_rasters is not None else None,
                 "defaultRasters": list(self.default_rasters) if self.default_rasters is not None else None,
-                "fixedColor": self.fixed_color}
+                "fixedColor": self.fixed_color,
+                "layers": list(self.layers) if self.layers else [], "buildings": self.buildings,
+                "distributions": {k: list(v) for k, v in (self.distributions or {}).items()}}

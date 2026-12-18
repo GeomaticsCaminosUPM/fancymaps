@@ -40,13 +40,16 @@ Columns with a preset
      - degrees
    * - ``codeQuality``
      - categorical
-     - ``pre_code``, ``low_code``, ``medium_code``, ``high_code``
-   * - ``structuralSystem``
+     - ``pre-code``, ``low-code``, ``medium-code``, ``high-code``
+   * - ``constructionQuality``
      - categorical
-     - ``ADO``, ``CR``, ``M``, ``W`` (other codes get automatic colours)
+     - ``poor``, ``medium``, ``good``, ``very good``
+   * - ``structuralSystemDetail``, ``structuralSystem``
+     - categorical
+     - every code and group of the exposure_database standard, including ``I`` (informal building, near black). Other values get automatic colours. ``structuralSystemDetail`` is the specific code and ``structuralSystem`` is the broad group (exposure_database)
    * - ``blockPosition``, ``relativePosition``
      - categorical
-     - ``isolated``, ``lateral``, ``corner``, ``confined``, ``torque`` (``relativePosition`` is the old name)
+     - ``isolated``, ``lateral``, ``corner``, ``confined``, ``torque``
 
 Norm columns
 ------------
@@ -124,10 +127,34 @@ Topic and Arrow arguments
      - Arguments
    * - ``Topic``
      - ``name``, ``color_by``, ``attributes``, ``view`` (``"2d"`` or ``"3d"``), ``rasters``, ``available_rasters``,
-       ``default_rasters``, ``fixed_color``, ``arrows``, ``popup``, ``basemap``, ``description``
+       ``default_rasters``, ``fixed_color``, ``arrows``, ``popup``, ``basemap``, ``description``, ``layers``,
+       ``buildings``
    * - ``Arrow``
      - ``segments`` or ``col`` (+ ``length_col``, ``length_m``, ``scale``), ``label``, ``bidirectional``,
        ``style`` (``"arrow"`` or ``"dimension"``), ``width``, ``dash``, ``gray``, ``note``, ``visible``
+
+Vector layer arguments
+----------------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 22 78
+
+   * - Class
+     - Arguments
+   * - all layers
+     - ``gdf``, ``name`` (unique, used by ``Topic.layers``), ``attributes``, ``color_by``, ``color``, ``popup``,
+       ``visible``, ``opacity``, ``depth_unit`` (``"m"`` or ``"km"``)
+   * - ``LineLayer``
+     - ``width``, ``width_unit`` (``"pixels"`` or ``"meters"``), ``dash``
+   * - ``SurfaceLayer``
+     - ``edge_width``, ``edge_color``. Needs Z (depth, positive down)
+   * - ``PointLayer``
+     - ``size_by``, ``size_range``, ``size_scale`` (``"linear"``, ``"sqrt"`` or ``"magnitude"``), ``min_size``,
+       ``max_size``, ``depth_col``, ``size_label``
+
+Z values and ``depth_col`` are depths below the surface, positive down. Layer geometries must be LineString,
+Polygon or Point (and their Multi versions).
 
 Source prefixes
 ---------------
